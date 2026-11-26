@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# backend (base de dados local e segredos)
+backend/*.db
+backend/*.db-*
+backend/.env
