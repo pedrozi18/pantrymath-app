@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "PantryMath",
+    "slug": "pantrymath-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "pantrymath",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pantrymath.app"
+    },
+    "android": {
+      "package": "com.pantrymath.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F7F4EE"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "PantryMath",
+      "shortName": "PantryMath",
+      "description": "Sistema inteligente de gestão de inventário doméstico e previsão de consumo",
+      "themeColor": "#4F46E5",
+      "backgroundColor": "#F7F4EE",
+      "display": "standalone",
+      "orientation": "portrait"
+    }
+  }
+}
