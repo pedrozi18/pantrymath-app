@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -103,6 +103,19 @@ const HISTORICO_INICIAL = [
 ];
 
 export default function App() {
+  // Registo PWA (Manifest + Service Worker para instalação nativa no Android/iOS)
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = '/manifest.json';
+      document.head.appendChild(link);
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }, []);
+
   // Navegação e Tema
   const [abaAtiva, setAbaAtiva] = useState('despensa');
   const [temaId, setTemaId] = useState('bege');
@@ -693,7 +706,7 @@ export default function App() {
       <Text style={styles.pageTitle}>Configurações</Text>
       <Text style={styles.pageSubtitle}>Aparência, alertas e gestão de dados</Text>
 
-      {/* Nova Secção: Cor de Fundo */}
+      {/* Cor de Fundo */}
       <Text style={styles.sectionTitle}>Aparência & Cor de Fundo</Text>
       <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
         <Text style={styles.settingLabel}>Tema de Fundo da Aplicação</Text>
