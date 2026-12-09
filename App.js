@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,11 +10,13 @@ import {
   SafeAreaView,
   StatusBar,
   Alert,
-  Switch
+  Switch,
+  ActivityIndicator,
+  Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-const CATEGORIAS = ['Lacticínios', 'Mercearia', 'Frescos', 'Limpeza', 'Bebidas'];
+const CATEGORIAS = ['Lacticínios', 'Mercearia', 'Frescos', 'Limpeza', 'Bebidas', 'Talho'];
 const UNIDADES = ['Un', 'L', 'Kg', 'g', 'ml', 'Cx'];
 
 const CORES_CATEGORIA = {
@@ -22,7 +24,8 @@ const CORES_CATEGORIA = {
   'Mercearia': '#6366F1',
   'Frescos': '#10B981',
   'Limpeza': '#F59E0B',
-  'Bebidas': '#EC4899'
+  'Bebidas': '#EC4899',
+  'Talho': '#EF4444'
 };
 
 const TEMAS_FUNDO = {
@@ -32,78 +35,40 @@ const TEMAS_FUNDO = {
   lavanda: { id: 'lavanda', nome: 'Lavanda', bg: '#F5F3FF', card: '#FFFFFF', border: '#E9D5FF', accentBg: '#EDE9FE' }
 };
 
-const DADOS_INICIAIS = [
-  {
-    id: '1',
-    nome: 'Leite Meio-Gordo',
-    categoria: 'Lacticínios',
-    quantidade: 4,
-    unidade: 'L',
-    preco: 0.95,
-    validade: '2026-11-22',
-    consumoDiario: 0.8
-  },
-  {
-    id: '2',
-    nome: 'Arroz Agulha Extra',
-    categoria: 'Mercearia',
-    quantidade: 2,
-    unidade: 'Kg',
-    preco: 1.45,
-    validade: '2027-05-10',
-    consumoDiario: 0.15
-  },
-  {
-    id: '3',
-    nome: 'Iogurtes Naturais',
-    categoria: 'Lacticínios',
-    quantidade: 2,
-    unidade: 'Un',
-    preco: 2.20,
-    validade: '2026-11-20',
-    consumoDiario: 1.0
-  },
-  {
-    id: '4',
-    nome: 'Detergente Roupa',
-    categoria: 'Limpeza',
-    quantidade: 1,
-    unidade: 'L',
-    preco: 4.99,
-    validade: '2028-01-01',
-    consumoDiario: 0.4
-  },
-  {
-    id: '5',
-    nome: 'Peito de Frango',
-    categoria: 'Frescos',
-    quantidade: 1.2,
-    unidade: 'Kg',
-    preco: 6.50,
-    validade: '2026-11-21',
-    consumoDiario: 0.4
-  }
-];
+function obterUrlInicial() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const guardada = window.localStorage.getItem('pm_api_url');
+      if (guardada) return guardada;
+      const host = window.location?.hostname;
+      if (host && !host.includes('vercel.app')) {
+        return `http://${host}:3000`;
+      }
+    }
+  } catch {}
+  return 'http://localhost:3000';
+}
 
-const HISTORICO_INICIAL = [
-  {
-    id: 'h1',
-    data: '2026-11-12',
-    total: 24.80,
-    numItens: 6,
-    resumo: 'Leite, Arroz, Frango, Azeite...'
-  },
-  {
-    id: 'h2',
-    data: '2026-11-05',
-    total: 19.45,
-    numItens: 4,
-    resumo: 'Iogurtes, Detergente, Massa...'
-  }
-];
+function guardarLocal(chave, valor) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (valor === null) window.localStorage.removeItem(chave);
+      else window.localStorage.setItem(chave, valor);
+    }
+  } catch {}
+}
+
+function lerLocal(chave) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(chave);
+    }
+  } catch {}
+  return null;
+}
 
 export default function App() {
-  // Registo PWA (Manifest + Service Worker para instalação nativa no Android/iOS)
+  // Registo PWA
   useEffect(() => {
     if (typeof document !== 'undefined') {
       const link = document.createElement('link');
@@ -116,6 +81,23 @@ export default function App() {
     }
   }, []);
 
+  // Autenticação e Ligação API
+  const [apiUrl, setApiUrl] = useState(obterUrlInicial);
+  const [token, setToken] = useState(() => lerLocal('pm_token'));
+  const [utilizador, setUtilizador] = useState(() => {
+    const raw = lerLocal('pm_user');
+    return raw ? JSON.parse(raw) : null;
+  });
+
+  // Estado do Ecrã de Login / Registo
+  const [modoRegisto, setModoRegisto] = useState(false);
+  const [authNome, setAuthNome] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authErro, setAuthErro] = useState('');
+  const [authCarregando, setAuthCarregando] = useState(false);
+  const [mostrarConfigApi, setMostrarConfigApi] = useState(false);
+
   // Navegação e Tema
   const [abaAtiva, setAbaAtiva] = useState('despensa');
   const [temaId, setTemaId] = useState('bege');
@@ -126,10 +108,11 @@ export default function App() {
   const [pesquisa, setPesquisa] = useState('');
   const [ordenacao, setOrdenacao] = useState('urgencia');
 
-  // Dados Principais
-  const [produtos, setProdutos] = useState(DADOS_INICIAIS);
+  // Dados Sincronizados com o Backend
+  const [produtos, setProdutos] = useState([]);
   const [carrinho, setCarrinho] = useState([]);
-  const [historicoCompras, setHistoricoCompras] = useState(HISTORICO_INICIAL);
+  const [historicoCompras, setHistoricoCompras] = useState([]);
+  const [carregandoDados, setCarregandoDados] = useState(false);
 
   // Configurações
   const [nomeCasa, setNomeCasa] = useState('Residência Principal');
@@ -139,42 +122,211 @@ export default function App() {
   const [alertaRutura, setAlertaRutura] = useState(true);
   const [reposicaoAuto, setReposicaoAuto] = useState(4);
 
-  // Modal de Adicionar ao Carrinho (Apenas na aba Compras)
+  // Modal de Adicionar ao Carrinho
   const [modalVisivel, setModalVisivel] = useState(false);
   const [novoNome, setNovoNome] = useState('');
   const [novaCategoria, setNovaCategoria] = useState('Mercearia');
   const [novaQuantidade, setNovaQuantidade] = useState('1');
   const [novaUnidade, setNovaUnidade] = useState('Un');
   const [novoPreco, setNovoPreco] = useState('');
-  const [novaValidade, setNovaValidade] = useState('2026-12-20');
+  const [novaValidade, setNovaValidade] = useState('2026-12-25');
   const [novoConsumo, setNovoConsumo] = useState('0.5');
 
+  const notificar = (titulo, mensagem) => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.alert(`${titulo}\n\n${mensagem}`);
+    } else {
+      Alert.alert(titulo, mensagem);
+    }
+  };
+
+  // Helper para chamadas autenticadas à API
+  const apiFetch = useCallback(async (rota, opcoes = {}) => {
+    const base = apiUrl.replace(/\/+$/, '');
+    const resposta = await fetch(`${base}${rota}`, {
+      ...opcoes,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opcoes.headers || {})
+      }
+    });
+
+    if (resposta.status === 401) {
+      terminarSessao();
+      throw new Error('Sessão expirada. Inicia sessão novamente.');
+    }
+
+    if (resposta.status === 204) return null;
+
+    const dados = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) {
+      throw new Error(dados.erro || `Erro HTTP ${resposta.status}`);
+    }
+    return dados;
+  }, [apiUrl, token]);
+
+  const mapearProdutoBackend = (p) => ({
+    id: String(p.id),
+    nome: p.nome,
+    categoria: p.categoria,
+    quantidade: Number(p.quantidade_atual) || 0,
+    unidade: p.unidade_medida || 'Un',
+    preco: Number(p.custo_unitario) || 0,
+    validade: p.data_validade ? String(p.data_validade).split('T')[0] : 'Sem validade',
+    consumoDiario: Number(p.taxa_consumo_diario) || 0,
+    diasParaEsgotar: p.dias_para_esgotar
+  });
+
+  // Carregar dados iniciais do servidor após login
+  const sincronizarTudo = useCallback(async () => {
+    if (!token) return;
+    setCarregandoDados(true);
+    try {
+      const [resProdutos, resCompras] = await Promise.all([
+        apiFetch('/produtos'),
+        apiFetch('/compras')
+      ]);
+      setProdutos((resProdutos.produtos || []).map(mapearProdutoBackend));
+      setHistoricoCompras(resCompras.compras || []);
+    } catch (erro) {
+      console.warn('Erro ao sincronizar:', erro.message);
+    } finally {
+      setCarregandoDados(false);
+    }
+  }, [token, apiFetch]);
+
+  useEffect(() => {
+    if (token) {
+      sincronizarTudo();
+    }
+  }, [token, sincronizarTudo]);
+
+  // --- AUTENTICAÇÃO ---
+  const submeterAuth = async () => {
+    setAuthErro('');
+    if (!authEmail.trim() || !authPassword.trim() || (modoRegisto && !authNome.trim())) {
+      setAuthErro('Preenche todos os campos obrigatórios.');
+      return;
+    }
+
+    setAuthCarregando(true);
+    const base = apiUrl.replace(/\/+$/, '');
+    guardarLocal('pm_api_url', base);
+
+    try {
+      if (modoRegisto) {
+        const regRes = await fetch(`${base}/registo`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nome: authNome.trim(),
+            email: authEmail.trim(),
+            password: authPassword
+          })
+        });
+        const regDados = await regRes.json().catch(() => ({}));
+        if (!regRes.ok) throw new Error(regDados.erro || 'Erro ao criar conta.');
+      }
+
+      const loginRes = await fetch(`${base}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: authEmail.trim(),
+          password: authPassword
+        })
+      });
+      const loginDados = await loginRes.json().catch(() => ({}));
+      if (!loginRes.ok) throw new Error(loginDados.erro || 'Falha ao iniciar sessão.');
+
+      guardarLocal('pm_token', loginDados.token);
+      guardarLocal('pm_user', JSON.stringify(loginDados.utilizador));
+      setToken(loginDados.token);
+      setUtilizador(loginDados.utilizador);
+      if (loginDados.utilizador?.nome) {
+        setNomeCasa(`Despensa de ${loginDados.utilizador.nome.split(' ')[0]}`);
+      }
+    } catch (erro) {
+      const msg = erro.message.includes('Failed to fetch') || erro.message.includes('Network')
+        ? `Não foi possível ligar a ${base}. Verifica se o servidor está a correr.`
+        : erro.message;
+      setAuthErro(msg);
+    } finally {
+      setAuthCarregando(false);
+    }
+  };
+
+  const terminarSessao = () => {
+    guardarLocal('pm_token', null);
+    guardarLocal('pm_user', null);
+    setToken(null);
+    setUtilizador(null);
+    setProdutos([]);
+    setCarrinho([]);
+    setHistoricoCompras([]);
+  };
+
   // --- MOTOR PANTRYMATH ---
-  const calcularDias = (qtd, consumo) => {
+  const calcularDias = (qtd, consumo, diasBackend = null) => {
     if (qtd <= 0) return 0;
+    if (diasBackend !== null && diasBackend !== undefined) return Math.ceil(diasBackend);
     if (!consumo || consumo <= 0) return 999;
     return Math.ceil(qtd / consumo);
   };
 
-  const alterarQuantidadeDespensa = (id, delta) => {
-    setProdutos((atual) =>
-      atual.map((p) =>
-        p.id === id
-          ? { ...p, quantidade: Math.max(0, Number((p.quantidade + delta).toFixed(1))) }
-          : p
-      )
-    );
+  const alterarQuantidadeDespensa = async (id, delta) => {
+    const alvo = produtos.find((p) => p.id === id);
+    if (!alvo) return;
+
+    try {
+      if (delta < 0) {
+        const consumirQtd = Math.min(Math.abs(delta), alvo.quantidade);
+        if (consumirQtd <= 0) return;
+
+        const res = await apiFetch(`/produtos/${id}/consumir`, {
+          method: 'PUT',
+          body: JSON.stringify({ quantidade_consumida: consumirQtd })
+        });
+        if (res?.produto) {
+          const atualizado = mapearProdutoBackend(res.produto);
+          setProdutos((atual) => atual.map((p) => (p.id === id ? atualizado : p)));
+        }
+      } else {
+        const res = await apiFetch(`/produtos/${id}/repor`, {
+          method: 'POST',
+          body: JSON.stringify({ quantidade: delta })
+        });
+        if (res?.produto) {
+          const atualizado = mapearProdutoBackend(res.produto);
+          setProdutos((atual) => atual.map((p) => (p.id === id ? atualizado : p)));
+        }
+      }
+    } catch (erro) {
+      notificar('Erro ao atualizar stock', erro.message);
+    }
   };
 
-  const removerProdutoDespensa = (id, nome) => {
-    Alert.alert('Remover da Despensa', `Eliminar "${nome}" do inventário?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: () => setProdutos((atual) => atual.filter((p) => p.id !== id))
+  const removerProdutoDespensa = async (id, nome) => {
+    const executarRemocao = async () => {
+      try {
+        await apiFetch(`/produtos/${id}`, { method: 'DELETE' });
+        setProdutos((atual) => atual.filter((p) => p.id !== id));
+      } catch (erro) {
+        notificar('Erro ao eliminar', erro.message);
       }
-    ]);
+    };
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      if (window.confirm(`Eliminar "${nome}" do inventário?`)) {
+        await executarRemocao();
+      }
+    } else {
+      Alert.alert('Remover da Despensa', `Eliminar "${nome}" do inventário?`, [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Eliminar', style: 'destructive', onPress: executarRemocao }
+      ]);
+    }
   };
 
   // --- LÓGICA DO CARRINHO DE COMPRAS ---
@@ -197,8 +349,8 @@ export default function App() {
           quantidade: reposicaoAuto,
           unidade: item.unidade,
           preco: item.preco,
-          validade: '2026-12-25',
-          consumoDiario: item.consumoDiario
+          validade: '2026-12-30',
+          consumoDiario: item.consumoDiario || 0.5
         },
         ...carrinho
       ]);
@@ -207,7 +359,7 @@ export default function App() {
 
   const adicionarManualAoCarrinho = () => {
     if (!novoNome.trim()) {
-      Alert.alert('Campo Obrigatório', 'Indica o nome do produto.');
+      notificar('Campo Obrigatório', 'Indica o nome do produto.');
       return;
     }
     const qtd = parseFloat(novaQuantidade.replace(',', '.'));
@@ -215,7 +367,7 @@ export default function App() {
     const consumo = parseFloat(novoConsumo.replace(',', '.')) || 0.5;
 
     if (isNaN(qtd) || qtd <= 0) {
-      Alert.alert('Quantidade Inválida', 'Insere uma quantidade maior que zero.');
+      notificar('Quantidade Inválida', 'Insere uma quantidade maior que zero.');
       return;
     }
 
@@ -242,60 +394,150 @@ export default function App() {
     setCarrinho((atual) => atual.filter((c) => c.id !== id));
   };
 
-  const finalizarCompra = () => {
+  const finalizarCompra = async () => {
     if (carrinho.length === 0) return;
 
-    const totalCompra = carrinho.reduce((acc, item) => acc + item.quantidade * item.preco, 0);
+    try {
+      const payload = {
+        itens: carrinho.map((item) => ({
+          nome: item.nome,
+          categoria: item.categoria,
+          quantidade: item.quantidade,
+          unidade_medida: item.unidade,
+          custo_unitario: item.preco,
+          data_validade: item.validade,
+          taxa_consumo_diario: item.consumoDiario
+        }))
+      };
 
-    // 1. Enviar tudo para a Despensa (soma se já existir, cria se for novo)
-    setProdutos((despensaAtual) => {
-      let novaDespensa = [...despensaAtual];
-      carrinho.forEach((comprado) => {
-        const idx = novaDespensa.findIndex(
-          (p) => p.nome.toLowerCase() === comprado.nome.toLowerCase()
-        );
-        if (idx >= 0) {
-          novaDespensa[idx] = {
-            ...novaDespensa[idx],
-            quantidade: Number((novaDespensa[idx].quantidade + comprado.quantidade).toFixed(1)),
-            preco: comprado.preco > 0 ? comprado.preco : novaDespensa[idx].preco,
-            validade: comprado.validade
-          };
-        } else {
-          novaDespensa.unshift({
-            ...comprado,
-            id: Date.now().toString() + Math.random().toString().slice(2, 5)
-          });
-        }
+      const res = await apiFetch('/compras/finalizar', {
+        method: 'POST',
+        body: JSON.stringify(payload)
       });
-      return novaDespensa;
-    });
 
-    // 2. Guardar no Histórico de Compras
-    const novoRegisto = {
-      id: Date.now().toString(),
-      data: new Date().toISOString().split('T')[0],
-      total: totalCompra,
-      numItens: carrinho.length,
-      resumo: carrinho.map((c) => c.nome).slice(0, 3).join(', ') + (carrinho.length > 3 ? '...' : '')
-    };
-    setHistoricoCompras([novoRegisto, ...historicoCompras]);
-
-    // 3. Limpar carrinho
-    setCarrinho([]);
-    Alert.alert(
-      'Compra Finalizada',
-      `Total de ${totalCompra.toFixed(2)}€ registado no histórico. Todos os produtos foram adicionados à tua Despensa!`
-    );
+      setCarrinho([]);
+      await sincronizarTudo();
+      notificar(
+        'Compra Guardada na Base de Dados',
+        `Total de ${(res?.compra?.total || 0).toFixed(2)}€ registado no histórico e stock atualizado!`
+      );
+    } catch (erro) {
+      notificar('Erro ao finalizar compra', erro.message);
+    }
   };
 
+  // --- ECRÃ DE LOGIN / REGISTO (SE NÃO AUTENTICADO) ---
+  if (!token) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: tema.bg, justifyContent: 'center', padding: 24 }]}>
+        <StatusBar barStyle="dark-content" backgroundColor={tema.bg} />
+        <View style={[styles.authCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
+          <Text style={styles.brandTag}>PANTRYMATH PRO</Text>
+          <Text style={styles.pageTitle}>{modoRegisto ? 'Criar Conta' : 'Bem-vindo de volta'}</Text>
+          <Text style={styles.pageSubtitle}>
+            {modoRegisto
+              ? 'Cria a tua conta para sincronizar a despensa'
+              : 'Inicia sessão para aceder à tua despensa'}
+          </Text>
+
+          {authErro ? (
+            <View style={styles.authErrorBox}>
+              <Ionicons name="alert-circle" size={18} color="#DC2626" />
+              <Text style={styles.authErrorText}>{authErro}</Text>
+            </View>
+          ) : null}
+
+          {modoRegisto && (
+            <>
+              <Text style={styles.fieldLabel}>Nome</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border }]}
+                placeholder="Ex: Pedro"
+                placeholderTextColor="#94A3B8"
+                value={authNome}
+                onChangeText={setAuthNome}
+              />
+            </>
+          )}
+
+          <Text style={styles.fieldLabel}>Email</Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border }]}
+            placeholder="email@exemplo.com"
+            placeholderTextColor="#94A3B8"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            value={authEmail}
+            onChangeText={setAuthEmail}
+          />
+
+          <Text style={styles.fieldLabel}>Palavra-passe</Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border }]}
+            placeholder="Mínimo 6 caracteres"
+            placeholderTextColor="#94A3B8"
+            secureTextEntry
+            value={authPassword}
+            onChangeText={setAuthPassword}
+          />
+
+          <TouchableOpacity
+            style={[styles.submitBtn, authCarregando && { opacity: 0.7 }]}
+            disabled={authCarregando}
+            onPress={submeterAuth}
+          >
+            {authCarregando ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.submitBtnText}>{modoRegisto ? 'Registar e Entrar' : 'Entrar'}</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={{ alignItems: 'center', marginTop: 12 }}
+            onPress={() => {
+              setModoRegisto(!modoRegisto);
+              setAuthErro('');
+            }}
+          >
+            <Text style={{ color: '#4F46E5', fontWeight: '700', fontSize: 13 }}>
+              {modoRegisto ? 'Já tens conta? Inicia sessão' : 'Ainda não tens conta? Cria uma aqui'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={{ alignItems: 'center', marginTop: 18 }}
+            onPress={() => setMostrarConfigApi(!mostrarConfigApi)}
+          >
+            <Text style={{ color: '#94A3B8', fontSize: 11, fontWeight: '600' }}>
+              {mostrarConfigApi ? 'Ocultar endereço do servidor' : 'Configurar endereço do servidor API'}
+            </Text>
+          </TouchableOpacity>
+
+          {mostrarConfigApi && (
+            <View style={{ marginTop: 10 }}>
+              <TextInput
+                style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border, fontSize: 12 }]}
+                value={apiUrl}
+                onChangeText={setApiUrl}
+                autoCapitalize="none"
+                placeholder="http://localhost:3000"
+              />
+            </View>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   // Métricas Globais
-  const criticos = produtos.filter((p) => calcularDias(p.quantidade, p.consumoDiario) <= diasAlerta);
+  const criticos = produtos.filter(
+    (p) => calcularDias(p.quantidade, p.consumoDiario, p.diasParaEsgotar) <= diasAlerta
+  );
   const valorTotalStock = produtos.reduce((acc, p) => acc + p.quantidade * p.preco, 0);
   const custoDiarioEstimado = produtos.reduce((acc, p) => acc + p.consumoDiario * p.preco, 0);
   const totalCarrinho = carrinho.reduce((acc, item) => acc + item.quantidade * item.preco, 0);
 
-  // Comparação com compra anterior
   const ultimaCompra = historicoCompras[0];
   const diferencaUltima = ultimaCompra ? totalCarrinho - ultimaCompra.total : 0;
   const percentagemDiff =
@@ -313,7 +555,9 @@ export default function App() {
 
     if (ordenacao === 'urgencia') {
       lista = [...lista].sort(
-        (a, b) => calcularDias(a.quantidade, a.consumoDiario) - calcularDias(b.quantidade, b.consumoDiario)
+        (a, b) =>
+          calcularDias(a.quantidade, a.consumoDiario, a.diasParaEsgotar) -
+          calcularDias(b.quantidade, b.consumoDiario, b.diasParaEsgotar)
       );
     } else {
       lista = [...lista].sort((a, b) => a.nome.localeCompare(b.nome));
@@ -323,18 +567,26 @@ export default function App() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.headerRow}>
           <View>
-            <Text style={styles.brandTag}>PANTRYMATH PRO</Text>
+            <Text style={styles.brandTag}>PANTRYMATH PRO • ONLINE</Text>
             <Text style={styles.pageTitle}>{nomeCasa}</Text>
           </View>
-          <TouchableOpacity
-            style={[styles.sortPill, { backgroundColor: tema.card, borderColor: tema.border }]}
-            onPress={() => setOrdenacao(ordenacao === 'urgencia' ? 'nome' : 'urgencia')}
-          >
-            <Ionicons name="swap-vertical" size={14} color="#4F46E5" />
-            <Text style={styles.sortPillText}>
-              {ordenacao === 'urgencia' ? 'Urgência' : 'A-Z'}
-            </Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity
+              style={[styles.sortPill, { backgroundColor: tema.card, borderColor: tema.border }]}
+              onPress={sincronizarTudo}
+            >
+              <Ionicons name="refresh" size={14} color="#4F46E5" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.sortPill, { backgroundColor: tema.card, borderColor: tema.border }]}
+              onPress={() => setOrdenacao(ordenacao === 'urgencia' ? 'nome' : 'urgencia')}
+            >
+              <Ionicons name="swap-vertical" size={14} color="#4F46E5" />
+              <Text style={styles.sortPillText}>
+                {ordenacao === 'urgencia' ? 'Urgência' : 'A-Z'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* KPIs */}
@@ -393,93 +645,106 @@ export default function App() {
           })}
         </ScrollView>
 
-        {/* Lista de Produtos */}
-        {lista.map((item) => {
-          const dias = calcularDias(item.quantidade, item.consumoDiario);
-          const isCritico = dias <= diasAlerta;
-          const corCat = CORES_CATEGORIA[item.categoria] || '#4F46E5';
-          const progresso = Math.min(100, Math.round((dias / 14) * 100));
+        {carregandoDados ? (
+          <ActivityIndicator size="large" color="#4F46E5" style={{ marginVertical: 30 }} />
+        ) : lista.length === 0 ? (
+          <View style={[styles.emptyBox, { backgroundColor: tema.card, borderColor: tema.border }]}>
+            <Ionicons name="cube-outline" size={34} color="#94A3B8" />
+            <Text style={styles.emptyTitle}>Despensa Vazia</Text>
+            <Text style={styles.emptySub}>
+              Vai à aba Compras para registar a tua primeira compra e encher a despensa.
+            </Text>
+          </View>
+        ) : (
+          lista.map((item) => {
+            const dias = calcularDias(item.quantidade, item.consumoDiario, item.diasParaEsgotar);
+            const isCritico = dias <= diasAlerta;
+            const corCat = CORES_CATEGORIA[item.categoria] || '#4F46E5';
+            const progresso = dias === 999 ? 100 : Math.min(100, Math.round((dias / 14) * 100));
 
-          return (
-            <TouchableOpacity
-              key={item.id}
-              activeOpacity={0.9}
-              onLongPress={() => removerProdutoDespensa(item.id, item.nome)}
-              style={[
-                styles.productCard,
-                { backgroundColor: tema.card, borderColor: tema.border },
-                isCritico && styles.productCardAlert
-              ]}
-            >
-              <View style={styles.productTopRow}>
-                <View style={{ flex: 1 }}>
-                  <View style={styles.metaRow}>
-                    <View style={[styles.catBadge, { backgroundColor: corCat + '18' }]}>
-                      <Text style={[styles.catBadgeText, { color: corCat }]}>
-                        {item.categoria.toUpperCase()}
-                      </Text>
+            return (
+              <TouchableOpacity
+                key={item.id}
+                activeOpacity={0.9}
+                onLongPress={() => removerProdutoDespensa(item.id, item.nome)}
+                style={[
+                  styles.productCard,
+                  { backgroundColor: tema.card, borderColor: tema.border },
+                  isCritico && styles.productCardAlert
+                ]}
+              >
+                <View style={styles.productTopRow}>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.metaRow}>
+                      <View style={[styles.catBadge, { backgroundColor: corCat + '18' }]}>
+                        <Text style={[styles.catBadgeText, { color: corCat }]}>
+                          {item.categoria.toUpperCase()}
+                        </Text>
+                      </View>
+                      <Text style={styles.metaText}>Val: {item.validade}</Text>
+                      <Text style={styles.metaText}>• {item.preco.toFixed(2)}€</Text>
                     </View>
-                    <Text style={styles.metaText}>Val: {item.validade}</Text>
-                    <Text style={styles.metaText}>• {item.preco.toFixed(2)}€</Text>
-                  </View>
-                  <Text style={styles.productName}>{item.nome}</Text>
-                </View>
-
-                <View style={styles.qtyControls}>
-                  <TouchableOpacity
-                    style={[styles.qtyBtn, { backgroundColor: tema.accentBg }]}
-                    onPress={() => alterarQuantidadeDespensa(item.id, -1)}
-                  >
-                    <Ionicons name="remove" size={16} color="#0F172A" />
-                  </TouchableOpacity>
-
-                  <View style={styles.qtyDisplay}>
-                    <Text style={styles.qtyNum}>{item.quantidade}</Text>
-                    <Text style={styles.qtyUnit}>{item.unidade}</Text>
+                    <Text style={styles.productName}>{item.nome}</Text>
                   </View>
 
-                  <TouchableOpacity
-                    style={[styles.qtyBtn, styles.qtyBtnPlus]}
-                    onPress={() => alterarQuantidadeDespensa(item.id, 1)}
-                  >
-                    <Ionicons name="add" size={16} color="#FFFFFF" />
-                  </TouchableOpacity>
-                </View>
-              </View>
+                  <View style={styles.qtyControls}>
+                    <TouchableOpacity
+                      style={[styles.qtyBtn, { backgroundColor: tema.accentBg }]}
+                      onPress={() => alterarQuantidadeDespensa(item.id, -1)}
+                    >
+                      <Ionicons name="remove" size={16} color="#0F172A" />
+                    </TouchableOpacity>
 
-              <View style={[styles.runwayContainer, { borderTopColor: tema.accentBg }]}>
-                <View style={styles.runwayHeader}>
-                  <Text style={[styles.runwayText, isCritico && { color: '#DC2626', fontWeight: '700' }]}>
-                    {dias === 0
-                      ? 'STOCK ESGOTADO'
-                      : `Autonomia estimada: ${dias} ${dias === 1 ? 'dia' : 'dias'}`}
-                  </Text>
-                  <Text style={styles.consumoRate}>{item.consumoDiario} {item.unidade}/dia</Text>
+                    <View style={styles.qtyDisplay}>
+                      <Text style={styles.qtyNum}>{item.quantidade}</Text>
+                      <Text style={styles.qtyUnit}>{item.unidade}</Text>
+                    </View>
+
+                    <TouchableOpacity
+                      style={[styles.qtyBtn, styles.qtyBtnPlus]}
+                      onPress={() => alterarQuantidadeDespensa(item.id, 1)}
+                    >
+                      <Ionicons name="add" size={16} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </View>
                 </View>
-                <View style={[styles.progressTrack, { backgroundColor: tema.accentBg }]}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${progresso}%`,
-                        backgroundColor: isCritico ? '#EF4444' : '#10B981'
-                      }
-                    ]}
-                  />
+
+                <View style={[styles.runwayContainer, { borderTopColor: tema.accentBg }]}>
+                  <View style={styles.runwayHeader}>
+                    <Text style={[styles.runwayText, isCritico && { color: '#DC2626', fontWeight: '700' }]}>
+                      {dias === 0
+                        ? 'STOCK ESGOTADO'
+                        : dias === 999
+                        ? 'Consumo ainda não calculado'
+                        : `Autonomia estimada: ${dias} ${dias === 1 ? 'dia' : 'dias'}`}
+                    </Text>
+                    <Text style={styles.consumoRate}>{item.consumoDiario} {item.unidade}/dia</Text>
+                  </View>
+                  <View style={[styles.progressTrack, { backgroundColor: tema.accentBg }]}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${progresso}%`,
+                          backgroundColor: isCritico ? '#EF4444' : '#10B981'
+                        }
+                      ]}
+                    />
+                  </View>
                 </View>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+              </TouchableOpacity>
+            );
+          })
+        )}
 
         <Text style={styles.hintFooter}>
-          Para adicionar novos produtos, regista a compra na aba Compras.
+          Mantém premido num produto para eliminar • Usa Compras para adicionar novos itens.
         </Text>
       </ScrollView>
     );
   };
 
-  // --- ABA 2: COMPRAS (ADICIONAR, SOMA, COMPARAÇÃO E HISTÓRICO) ---
+  // --- ABA 2: COMPRAS ---
   const renderCompras = () => (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
       <View style={styles.headerRow}>
@@ -493,7 +758,6 @@ export default function App() {
         </TouchableOpacity>
       </View>
 
-      {/* Cartão de Soma + Comparação com Compra Anterior */}
       <View style={styles.cartSummaryCard}>
         <View style={styles.cartSummaryTop}>
           <View>
@@ -533,7 +797,6 @@ export default function App() {
         </TouchableOpacity>
       </View>
 
-      {/* Itens no Carrinho */}
       <Text style={styles.sectionTitle}>No Carrinho ({carrinho.length})</Text>
       {carrinho.length === 0 ? (
         <View style={[styles.emptyBox, { backgroundColor: tema.card, borderColor: tema.border }]}>
@@ -568,12 +831,11 @@ export default function App() {
         ))
       )}
 
-      {/* Sugestões Automáticas de Produtos Críticos */}
       {criticos.length > 0 && (
         <>
           <Text style={styles.sectionTitle}>Sugestões por Rutura (Despensa)</Text>
           {criticos.map((item) => {
-            const dias = calcularDias(item.quantidade, item.consumoDiario);
+            const dias = calcularDias(item.quantidade, item.consumoDiario, item.diasParaEsgotar);
             return (
               <View
                 key={item.id}
@@ -602,36 +864,39 @@ export default function App() {
         </>
       )}
 
-      {/* Histórico de Compras Anteriores */}
       <Text style={styles.sectionTitle}>Histórico de Compras</Text>
-      {historicoCompras.map((hist, index) => {
-        const anterior = historicoCompras[index + 1];
-        const diff = anterior ? hist.total - anterior.total : null;
-        return (
-          <View
-            key={hist.id}
-            style={[styles.historyCard, { backgroundColor: tema.card, borderColor: tema.border }]}
-          >
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={styles.historyDate}>{hist.data}</Text>
-                <Text style={styles.metaText}>• {hist.numItens} itens</Text>
-              </View>
-              <Text style={styles.historyResume} numberOfLines={1}>
-                {hist.resumo}
-              </Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.historyTotal}>{hist.total.toFixed(2)}€</Text>
-              {diff !== null && (
-                <Text style={[styles.historyDiff, { color: diff > 0 ? '#DC2626' : '#10B981' }]}>
-                  {diff > 0 ? `+${diff.toFixed(2)}€` : `${diff.toFixed(2)}€`}
+      {historicoCompras.length === 0 ? (
+        <Text style={styles.metaText}>Ainda não existem compras registadas.</Text>
+      ) : (
+        historicoCompras.map((hist, index) => {
+          const anterior = historicoCompras[index + 1];
+          const diff = anterior ? hist.total - anterior.total : null;
+          return (
+            <View
+              key={hist.id}
+              style={[styles.historyCard, { backgroundColor: tema.card, borderColor: tema.border }]}
+            >
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={styles.historyDate}>{hist.data}</Text>
+                  <Text style={styles.metaText}>• {hist.numItens} itens</Text>
+                </View>
+                <Text style={styles.historyResume} numberOfLines={1}>
+                  {hist.resumo}
                 </Text>
-              )}
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.historyTotal}>{hist.total.toFixed(2)}€</Text>
+                {diff !== null && (
+                  <Text style={[styles.historyDiff, { color: diff > 0 ? '#DC2626' : '#10B981' }]}>
+                    {diff > 0 ? `+${diff.toFixed(2)}€` : `${diff.toFixed(2)}€`}
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
-        );
-      })}
+          );
+        })
+      )}
     </ScrollView>
   );
 
@@ -654,8 +919,8 @@ export default function App() {
         <Text style={styles.pageSubtitle}>Métricas financeiras e eficiência do agregado</Text>
 
         <View style={styles.heroStatsCard}>
-          <Text style={styles.heroStatsLabel}>TAXA DE APROVEITAMENTO MENSAL</Text>
-          <Text style={styles.heroStatsValue}>94.2%</Text>
+          <Text style={styles.heroStatsLabel}>VALOR ATUAL EM DESPENSA</Text>
+          <Text style={styles.heroStatsValue}>{valorTotalStock.toFixed(2)}€</Text>
           <View style={styles.heroDivider} />
           <View style={styles.heroSubRow}>
             <View>
@@ -677,23 +942,27 @@ export default function App() {
 
         <Text style={styles.sectionTitle}>Capital Alocado por Categoria</Text>
         <View style={[styles.chartCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
-          {Object.entries(gastosPorCat).map(([cat, val]) => {
-            const percentagem = valorTotalStock > 0 ? Math.round((val / valorTotalStock) * 100) : 0;
-            const cor = CORES_CATEGORIA[cat] || '#4F46E5';
-            return (
-              <View key={cat} style={styles.barRow}>
-                <View style={styles.barHeader}>
-                  <Text style={styles.barLabel}>{cat}</Text>
-                  <Text style={styles.barValue}>
-                    {val.toFixed(2)}€ ({percentagem}%)
-                  </Text>
+          {Object.keys(gastosPorCat).length === 0 ? (
+            <Text style={styles.metaText}>Adiciona produtos para ver a distribuição.</Text>
+          ) : (
+            Object.entries(gastosPorCat).map(([cat, val]) => {
+              const percentagem = valorTotalStock > 0 ? Math.round((val / valorTotalStock) * 100) : 0;
+              const cor = CORES_CATEGORIA[cat] || '#4F46E5';
+              return (
+                <View key={cat} style={styles.barRow}>
+                  <View style={styles.barHeader}>
+                    <Text style={styles.barLabel}>{cat}</Text>
+                    <Text style={styles.barValue}>
+                      {val.toFixed(2)}€ ({percentagem}%)
+                    </Text>
+                  </View>
+                  <View style={[styles.progressTrack, { backgroundColor: tema.accentBg }]}>
+                    <View style={[styles.progressFill, { width: `${percentagem}%`, backgroundColor: cor }]} />
+                  </View>
                 </View>
-                <View style={[styles.progressTrack, { backgroundColor: tema.accentBg }]}>
-                  <View style={[styles.progressFill, { width: `${percentagem}%`, backgroundColor: cor }]} />
-                </View>
-              </View>
-            );
-          })}
+              );
+            })
+          )}
         </View>
       </ScrollView>
     );
@@ -702,15 +971,13 @@ export default function App() {
   // --- ABA 4: CONFIGURAÇÕES ---
   const renderConfiguracoes = () => (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <Text style={styles.brandTag}>SISTEMA & PREFERÊNCIAS</Text>
+      <Text style={styles.brandTag}>SISTEMA & CONTA</Text>
       <Text style={styles.pageTitle}>Configurações</Text>
-      <Text style={styles.pageSubtitle}>Aparência, alertas e gestão de dados</Text>
+      <Text style={styles.pageSubtitle}>Sessão ativa: {utilizador?.email}</Text>
 
-      {/* Cor de Fundo */}
       <Text style={styles.sectionTitle}>Aparência & Cor de Fundo</Text>
       <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
         <Text style={styles.settingLabel}>Tema de Fundo da Aplicação</Text>
-        <Text style={styles.settingDesc}>Escolhe o tom de fundo mais confortável</Text>
         <View style={styles.themeGrid}>
           {Object.values(TEMAS_FUNDO).map((t) => {
             const ativo = temaId === t.id;
@@ -734,8 +1001,7 @@ export default function App() {
         </View>
       </View>
 
-      {/* Agregado */}
-      <Text style={styles.sectionTitle}>Agregado Familiar</Text>
+      <Text style={styles.sectionTitle}>Agregado & Servidor</Text>
       <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
         <View style={styles.settingItem}>
           <Text style={styles.settingLabel}>Nome do Espaço</Text>
@@ -743,6 +1009,19 @@ export default function App() {
             style={[styles.inlineInput, { backgroundColor: tema.bg, borderColor: tema.border }]}
             value={nomeCasa}
             onChangeText={setNomeCasa}
+          />
+        </View>
+        <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
+        <View style={styles.settingItem}>
+          <Text style={styles.settingLabel}>Endereço do Servidor API</Text>
+          <TextInput
+            style={[styles.inlineInput, { backgroundColor: tema.bg, borderColor: tema.border }]}
+            value={apiUrl}
+            onChangeText={(v) => {
+              setApiUrl(v);
+              guardarLocal('pm_api_url', v);
+            }}
+            autoCapitalize="none"
           />
         </View>
         <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
@@ -769,7 +1048,6 @@ export default function App() {
         </View>
       </View>
 
-      {/* Alertas */}
       <Text style={styles.sectionTitle}>Motor de Alertas</Text>
       <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
         <View style={styles.settingItem}>
@@ -824,26 +1102,10 @@ export default function App() {
         </View>
       </View>
 
-      {/* Exportação */}
-      <Text style={styles.sectionTitle}>Exportação de Dados</Text>
-      <View style={styles.exportRow}>
-        <TouchableOpacity
-          style={styles.exportBtnPrimary}
-          onPress={() =>
-            Alert.alert('JSON Exportado', `Exportados ${produtos.length} itens e ${historicoCompras.length} compras.`)
-          }
-        >
-          <Text style={styles.exportBtnPrimaryText}>Exportar JSON</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.exportBtnSecondary, { backgroundColor: tema.card }]}
-          onPress={() =>
-            Alert.alert('PDF Gerado', `Relatório de ${nomeCasa} pronto com valor total de ${valorTotalStock.toFixed(2)}€.`)
-          }
-        >
-          <Text style={styles.exportBtnSecondaryText}>Relatório PDF</Text>
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity style={styles.logoutBtn} onPress={terminarSessao}>
+        <Ionicons name="log-out-outline" size={18} color="#DC2626" />
+        <Text style={styles.logoutBtnText}>Terminar Sessão ({utilizador?.nome})</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 
@@ -858,7 +1120,6 @@ export default function App() {
         {abaAtiva === 'config' && renderConfiguracoes()}
       </View>
 
-      {/* Barra de Navegação Inferior Interativa e Moderna */}
       <View style={[styles.tabBar, { backgroundColor: tema.card, borderColor: tema.border }]}>
         {[
           { id: 'despensa', label: 'Despensa', icon: 'cube-outline', iconActive: 'cube' },
@@ -892,7 +1153,6 @@ export default function App() {
         })}
       </View>
 
-      {/* Modal de Adicionar Compra (Apenas acionado na aba Compras) */}
       <Modal visible={modalVisivel} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: tema.card }]}>
@@ -907,7 +1167,7 @@ export default function App() {
               <Text style={styles.fieldLabel}>Nome do Produto *</Text>
               <TextInput
                 style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border }]}
-                placeholder="Ex: Azeite Virgem, Ovos M..."
+                placeholder="Ex: Leite Meio-Gordo, Ovos M..."
                 placeholderTextColor="#94A3B8"
                 value={novoNome}
                 onChangeText={setNovoNome}
@@ -1020,36 +1280,22 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  authCard: { borderRadius: 24, padding: 26, borderWidth: 1, maxWidth: 440, width: '100%', alignSelf: 'center' },
+  authErrorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, padding: 12, borderRadius: 12, marginBottom: 14 },
+  authErrorText: { color: '#DC2626', fontSize: 12, fontWeight: '600', flex: 1 },
   scrollContent: { padding: 20, paddingTop: 42, paddingBottom: 115 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18 },
   brandTag: { fontSize: 11, fontWeight: '800', color: '#4F46E5', letterSpacing: 1.2, marginBottom: 2 },
   pageTitle: { fontSize: 26, fontWeight: '800', color: '#0F172A', letterSpacing: -0.5 },
   pageSubtitle: { fontSize: 13, color: '#64748B', marginBottom: 20, marginTop: 2 },
-  sortPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1
-  },
+  sortPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
   sortPillText: { color: '#4F46E5', fontSize: 12, fontWeight: '700' },
   kpiRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   kpiCard: { flex: 1, borderRadius: 16, padding: 14, borderWidth: 1, elevation: 1 },
   kpiCardAlert: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
   kpiLabel: { fontSize: 10, fontWeight: '700', color: '#64748B', letterSpacing: 0.5 },
   kpiValue: { fontSize: 20, fontWeight: '800', color: '#0F172A', marginTop: 4 },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    marginBottom: 14
-  },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, marginBottom: 14 },
   searchInput: { flex: 1, fontSize: 14, color: '#0F172A' },
   chipsRow: { marginBottom: 16 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, marginRight: 8, borderWidth: 1 },
@@ -1077,76 +1323,25 @@ const styles = StyleSheet.create({
   progressTrack: { height: 7, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 4 },
   hintFooter: { textAlign: 'center', fontSize: 11, color: '#94A3B8', marginTop: 8 },
-  addCompraBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#4F46E5',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14
-  },
+  addCompraBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#4F46E5', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
   addCompraBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
-  cartSummaryCard: {
-    backgroundColor: '#4F46E5',
-    borderRadius: 22,
-    padding: 20,
-    marginBottom: 22
-  },
+  cartSummaryCard: { backgroundColor: '#4F46E5', borderRadius: 22, padding: 20, marginBottom: 22 },
   cartSummaryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   summaryLabel: { color: '#C7D2FE', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
   summaryValue: { color: '#FFFFFF', fontSize: 32, fontWeight: '900', marginTop: 2 },
   itemsCountBadge: { backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   itemsCountText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  comparisonBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(0,0,0,0.16)',
-    padding: 10,
-    borderRadius: 12,
-    marginTop: 12
-  },
+  comparisonBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.16)', padding: 10, borderRadius: 12, marginTop: 12 },
   comparisonText: { color: '#E0E7FF', fontSize: 12, fontWeight: '600', flex: 1 },
-  finishBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 13,
-    borderRadius: 14,
-    marginTop: 14
-  },
+  finishBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#FFFFFF', paddingVertical: 13, borderRadius: 14, marginTop: 14 },
   finishBtnText: { color: '#4F46E5', fontWeight: '800', fontSize: 14 },
-  shoppingCard: {
-    borderRadius: 16,
-    padding: 15,
-    marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1
-  },
+  shoppingCard: { borderRadius: 16, padding: 15, marginBottom: 10, flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
   removeCartBtn: { padding: 8, backgroundColor: '#FEF2F2', borderRadius: 10 },
-  priorityTag: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FEE2E2',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginBottom: 6
-  },
+  priorityTag: { alignSelf: 'flex-start', backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, marginBottom: 6 },
   priorityTagText: { color: '#DC2626', fontSize: 10, fontWeight: '800' },
   restockBtn: { backgroundColor: '#10B981', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 },
   restockBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
-  historyCard: {
-    borderRadius: 16,
-    padding: 15,
-    marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1
-  },
+  historyCard: { borderRadius: 16, padding: 15, marginBottom: 10, flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
   historyDate: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
   historyResume: { fontSize: 12, color: '#64748B', marginTop: 3 },
   historyTotal: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
@@ -1169,15 +1364,7 @@ const styles = StyleSheet.create({
   barValue: { color: '#64748B', fontSize: 13, fontWeight: '600' },
   settingsGroup: { borderRadius: 18, padding: 16, marginBottom: 18, borderWidth: 1 },
   themeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
-  themeCard: {
-    width: '47%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1
-  },
+  themeCard: { width: '47%', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1 },
   themeDot: { width: 12, height: 12, borderRadius: 6 },
   themeName: { fontSize: 13, fontWeight: '600', color: '#334155' },
   settingItem: { paddingVertical: 6 },
@@ -1195,11 +1382,8 @@ const styles = StyleSheet.create({
   segmentBtnActive: { backgroundColor: '#4F46E5' },
   segmentText: { fontSize: 12, fontWeight: '700', color: '#475569' },
   segmentTextActive: { color: '#FFFFFF' },
-  exportRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  exportBtnPrimary: { flex: 1, backgroundColor: '#4F46E5', padding: 15, borderRadius: 14, alignItems: 'center' },
-  exportBtnPrimaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
-  exportBtnSecondary: { flex: 1, padding: 15, borderRadius: 14, alignItems: 'center', borderWidth: 1, borderColor: '#4F46E5' },
-  exportBtnSecondaryText: { color: '#4F46E5', fontWeight: '800', fontSize: 14 },
+  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, padding: 15, borderRadius: 14, marginTop: 6 },
+  logoutBtnText: { color: '#DC2626', fontWeight: '800', fontSize: 14 },
   tabBar: {
     position: 'absolute',
     bottom: 16,
@@ -1218,28 +1402,10 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 }
   },
-  tabItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 18
-  },
+  tabItem: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18 },
   tabItemActive: { backgroundColor: '#4F46E5' },
   tabLabelActive: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
-  tabBadge: {
-    position: 'absolute',
-    top: -5,
-    right: -8,
-    backgroundColor: '#EF4444',
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 3
-  },
+  tabBadge: { position: 'absolute', top: -5, right: -8, backgroundColor: '#EF4444', minWidth: 16, height: 16, borderRadius: 8, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3 },
   tabBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', justifyContent: 'flex-end' },
   modalSheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: '88%' },
