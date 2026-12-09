@@ -5,18 +5,28 @@
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.0.2",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
     "expo": "~58.0.26",
     "expo-status-bar": "~58.0.5",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
-    "react-native-web": "^0.21.4"
+    "react-native-web": "^0.21.4",
+    "sqlite3": "^6.0.1"
   },
   "scripts": {
     "start": "expo start",
+    "servidor": "node backend/server.js",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web"
   },
-  "private": true
+  "private": true,
+  "allowScripts": {
+    "sqlite3@6.0.1": true,
+    "bcrypt@6.0.0": true
+  }
 }
