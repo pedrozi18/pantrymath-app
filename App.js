@@ -20,34 +20,22 @@ const CATEGORIAS = ['Lacticínios', 'Mercearia', 'Frescos', 'Limpeza', 'Bebidas'
 const UNIDADES = ['Un', 'L', 'Kg', 'g', 'ml', 'Cx'];
 
 const CORES_CATEGORIA = {
-  'Lacticínios': '#0EA5E9',
-  'Mercearia': '#6366F1',
+  'Lacticínios': '#16A34A',
+  'Mercearia': '#D97706',
   'Frescos': '#10B981',
-  'Limpeza': '#F59E0B',
+  'Limpeza': '#0EA5E9',
   'Bebidas': '#EC4899',
-  'Talho': '#EF4444'
-};
-
-const ICONES_CATEGORIA = {
-  'Lacticínios': 'water-outline',
-  'Mercearia': 'cube-outline',
-  'Frescos': 'leaf-outline',
-  'Limpeza': 'sparkles-outline',
-  'Bebidas': 'wine-outline',
-  'Talho': 'restaurant-outline'
+  'Talho': '#DC2626'
 };
 
 const TEMAS_FUNDO = {
   bege: {
     id: 'bege',
     nome: 'Bege Claro',
-    bg: '#F7F4EE',
+    bg: '#F5EFE6',
     card: '#FFFFFF',
-    border: '#E8E1D5',
-    accentBg: '#EFEAE0',
-    shelfWood: '#D6C7B2',
-    shelfShadow: '#B8A68E',
-    shelfBack: '#F2ECE1'
+    border: '#E6DCCF',
+    accentBg: '#EDE4D7'
   },
   branco: {
     id: 'branco',
@@ -55,10 +43,7 @@ const TEMAS_FUNDO = {
     bg: '#F8FAFC',
     card: '#FFFFFF',
     border: '#E2E8F0',
-    accentBg: '#F1F5F9',
-    shelfWood: '#CBD5E1',
-    shelfShadow: '#94A3B8',
-    shelfBack: '#F1F5F9'
+    accentBg: '#F1F5F9'
   },
   menta: {
     id: 'menta',
@@ -66,10 +51,7 @@ const TEMAS_FUNDO = {
     bg: '#F0FDF4',
     card: '#FFFFFF',
     border: '#D1FAE5',
-    accentBg: '#DCFCE7',
-    shelfWood: '#A7F3D0',
-    shelfShadow: '#6EE7B7',
-    shelfBack: '#ECFDF5'
+    accentBg: '#DCFCE7'
   },
   lavanda: {
     id: 'lavanda',
@@ -77,10 +59,7 @@ const TEMAS_FUNDO = {
     bg: '#F5F3FF',
     card: '#FFFFFF',
     border: '#E9D5FF',
-    accentBg: '#EDE9FE',
-    shelfWood: '#DDD6FE',
-    shelfShadow: '#C4B5FD',
-    shelfBack: '#F3E8FF'
+    accentBg: '#EDE9FE'
   }
 };
 
@@ -114,48 +93,6 @@ function lerLocal(chave) {
     }
   } catch {}
   return null;
-}
-
-function obterVisualEmbalagem(item) {
-  const nome = (item.nome || '').toLowerCase();
-  const cat = item.categoria || 'Mercearia';
-  const un = (item.unidade || '').toLowerCase();
-
-  if (
-    nome.includes('leite') ||
-    nome.includes('sumo') ||
-    nome.includes('bebida') ||
-    nome.includes('água') ||
-    nome.includes('agua') ||
-    cat === 'Bebidas' ||
-    (cat === 'Lacticínios' && (un === 'l' || un === 'ml'))
-  ) {
-    return { tipo: 'caixa_leite', icone: 'water' };
-  }
-
-  if (
-    cat === 'Limpeza' ||
-    nome.includes('detergente') ||
-    nome.includes('lixívia') ||
-    nome.includes('spray') ||
-    nome.includes('sabão')
-  ) {
-    return { tipo: 'frasco_limpeza', icone: 'sparkles' };
-  }
-
-  if (cat === 'Frescos') {
-    return { tipo: 'cesto_frescos', icone: 'leaf' };
-  }
-
-  if (cat === 'Talho') {
-    return { tipo: 'bandeja_talho', icone: 'restaurant' };
-  }
-
-  if (cat === 'Lacticínios') {
-    return { tipo: 'pote_lacticinio', icone: 'nutrition' };
-  }
-
-  return { tipo: 'frasco_mercearia', icone: 'cube' };
 }
 
 export default function App() {
@@ -194,12 +131,9 @@ export default function App() {
   const [temaId, setTemaId] = useState('bege');
   const tema = TEMAS_FUNDO[temaId];
 
-  // Filtros e Modo de Visualização da Despensa
-  const [vistaDespensa, setVistaDespensa] = useState('prateleiras');
-  const [categoriaFiltro, setCategoriaFiltro] = useState('Todas');
+  // Estado da Despensa 3D e Pop-up de Categoria
   const [pesquisa, setPesquisa] = useState('');
-  const [ordenacao, setOrdenacao] = useState('urgencia');
-  const [produtoModalId, setProdutoModalId] = useState(null);
+  const [categoriaModal, setCategoriaModal] = useState(null); // string | null
 
   // Dados Sincronizados com o Backend
   const [produtos, setProdutos] = useState([]);
@@ -208,17 +142,17 @@ export default function App() {
   const [carregandoDados, setCarregandoDados] = useState(false);
 
   // Configurações
-  const [nomeCasa, setNomeCasa] = useState('Residência Principal');
+  const [nomeCasa, setNomeCasa] = useState('Despensa Principal');
   const [numPessoas, setNumPessoas] = useState(2);
   const [diasAlerta, setDiasAlerta] = useState(3);
   const [alertaValidade, setAlertaValidade] = useState(true);
   const [alertaRutura, setAlertaRutura] = useState(true);
   const [reposicaoAuto, setReposicaoAuto] = useState(4);
 
-  // Modal de Adicionar ao Carrinho
+  // Modal de Adicionar ao Carrinho (apenas na aba Compras)
   const [modalVisivel, setModalVisivel] = useState(false);
   const [novoNome, setNovoNome] = useState('');
-  const [novaCategoria, setNovaCategoria] = useState('Mercearia');
+  const [novaCategoria, setNovaCategoria] = useState('Lacticínios');
   const [novaQuantidade, setNovaQuantidade] = useState('1');
   const [novaUnidade, setNovaUnidade] = useState('Un');
   const [novoPreco, setNovoPreco] = useState('');
@@ -360,7 +294,7 @@ export default function App() {
     setHistoricoCompras([]);
   };
 
-  // --- MOTOR PANTRYMATH ---
+  // --- MOTOR PANTRYMATH (APENAS CONSUMO NA DESPENSA) ---
   const calcularDias = (qtd, consumo, diasBackend = null) => {
     if (qtd <= 0) return 0;
     if (diasBackend !== null && diasBackend !== undefined) return Math.ceil(diasBackend);
@@ -368,35 +302,24 @@ export default function App() {
     return Math.ceil(qtd / consumo);
   };
 
-  const alterarQuantidadeDespensa = async (id, delta) => {
+  const consumirProdutoDespensa = async (id, quantidadeConsumir) => {
     const alvo = produtos.find((p) => p.id === id);
-    if (!alvo) return;
+    if (!alvo || alvo.quantidade <= 0) return;
+
+    const consumirQtd = Math.min(Math.abs(quantidadeConsumir), alvo.quantidade);
+    if (consumirQtd <= 0) return;
 
     try {
-      if (delta < 0) {
-        const consumirQtd = Math.min(Math.abs(delta), alvo.quantidade);
-        if (consumirQtd <= 0) return;
-
-        const res = await apiFetch(`/produtos/${id}/consumir`, {
-          method: 'PUT',
-          body: JSON.stringify({ quantidade_consumida: consumirQtd })
-        });
-        if (res?.produto) {
-          const atualizado = mapearProdutoBackend(res.produto);
-          setProdutos((atual) => atual.map((p) => (p.id === id ? atualizado : p)));
-        }
-      } else {
-        const res = await apiFetch(`/produtos/${id}/repor`, {
-          method: 'POST',
-          body: JSON.stringify({ quantidade: delta })
-        });
-        if (res?.produto) {
-          const atualizado = mapearProdutoBackend(res.produto);
-          setProdutos((atual) => atual.map((p) => (p.id === id ? atualizado : p)));
-        }
+      const res = await apiFetch(`/produtos/${id}/consumir`, {
+        method: 'PUT',
+        body: JSON.stringify({ quantidade_consumida: consumirQtd })
+      });
+      if (res?.produto) {
+        const atualizado = mapearProdutoBackend(res.produto);
+        setProdutos((atual) => atual.map((p) => (p.id === id ? atualizado : p)));
       }
     } catch (erro) {
-      notificar('Erro ao atualizar stock', erro.message);
+      notificar('Erro ao registar consumo', erro.message);
     }
   };
 
@@ -405,18 +328,17 @@ export default function App() {
       try {
         await apiFetch(`/produtos/${id}`, { method: 'DELETE' });
         setProdutos((atual) => atual.filter((p) => p.id !== id));
-        if (produtoModalId === id) setProdutoModalId(null);
       } catch (erro) {
         notificar('Erro ao eliminar', erro.message);
       }
     };
 
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      if (window.confirm(`Eliminar "${nome}" do inventário?`)) {
+      if (window.confirm(`Eliminar "${nome}" da despensa?`)) {
         await executarRemocao();
       }
     } else {
-      Alert.alert('Remover da Despensa', `Eliminar "${nome}" do inventário?`, [
+      Alert.alert('Remover da Despensa', `Eliminar "${nome}" da despensa?`, [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Eliminar', style: 'destructive', onPress: executarRemocao }
       ]);
@@ -512,15 +434,15 @@ export default function App() {
       setCarrinho([]);
       await sincronizarTudo();
       notificar(
-        'Compra Guardada na Base de Dados',
-        `Total de ${(res?.compra?.total || 0).toFixed(2)}€ registado no histórico e stock atualizado!`
+        'Compra Guardada na Despensa',
+        `Total de ${(res?.compra?.total || 0).toFixed(2)}€ registado e prateleiras atualizadas!`
       );
     } catch (erro) {
       notificar('Erro ao finalizar compra', erro.message);
     }
   };
 
-  // --- ECRÃ DE LOGIN / REGISTO (SE NÃO AUTENTICADO) ---
+  // --- ECRÃ DE LOGIN / REGISTO ---
   if (!token) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: tema.bg, justifyContent: 'center', padding: 24 }]}>
@@ -531,7 +453,7 @@ export default function App() {
           <Text style={styles.pageSubtitle}>
             {modoRegisto
               ? 'Cria a tua conta para sincronizar a despensa'
-              : 'Inicia sessão para aceder à tua despensa'}
+              : 'Inicia sessão para abrir a tua despensa'}
           </Text>
 
           {authErro ? (
@@ -639,204 +561,204 @@ export default function App() {
       ? Math.round((diferencaUltima / ultimaCompra.total) * 100)
       : 0;
 
-  // --- COMPONENTE VISUAL DE EMBALAGEM NA PRATELEIRA ---
-  const renderItemPrateleira = (item) => {
-    const dias = calcularDias(item.quantidade, item.consumoDiario, item.diasParaEsgotar);
-    const esgotado = item.quantidade <= 0;
-    const isCritico = dias <= diasAlerta;
-    const corCat = CORES_CATEGORIA[item.categoria] || '#4F46E5';
-    const visual = obterVisualEmbalagem(item);
-
-    const nivelEnchimento = esgotado
-      ? 0
-      : dias === 999
-      ? 82
-      : Math.max(14, Math.min(95, Math.round((dias / 12) * 100)));
-
-    const corNivel = esgotado ? '#EF4444' : isCritico ? '#F59E0B' : corCat;
+  // --- RENDERIZAÇÃO DOS OBJETOS 3D DE CADA CATEGORIA NA PRATELEIRA ---
+  const renderObjeto3DCategoria = (categoria) => {
+    const itensCat = produtos.filter((p) => p.categoria === categoria);
+    const totalItens = itensCat.length;
+    const temCritico = itensCat.some(
+      (p) => calcularDias(p.quantidade, p.consumoDiario, p.diasParaEsgotar) <= diasAlerta
+    );
+    const vazio = totalItens === 0;
 
     return (
-      <View key={item.id} style={styles.shelfSlot}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => setProdutoModalId(item.id)}
-          onLongPress={() => removerProdutoDespensa(item.id, item.nome)}
+      <TouchableOpacity
+        key={categoria}
+        activeOpacity={0.82}
+        onPress={() => setCategoriaModal(categoria)}
+        style={[styles.pantrySlot3D, vazio && { opacity: 0.62 }]}
+      >
+        {/* Contador de produtos naquela categoria */}
+        <View
           style={[
-            styles.packageTouchArea,
-            esgotado && { opacity: 0.55 }
+            styles.slotCountBadge,
+            { backgroundColor: vazio ? '#64748B' : temCritico ? '#DC2626' : '#0F172A' }
           ]}
         >
-          <View
-            style={[
-              styles.shelfQtyBadge,
-              { backgroundColor: esgotado ? '#DC2626' : '#0F172A' }
-            ]}
-          >
-            <Text style={styles.shelfQtyBadgeText}>
-              {esgotado ? '0' : `${item.quantidade} ${item.unidade}`}
-            </Text>
-          </View>
-
-          {isCritico && (
-            <View style={styles.shelfAlertDot}>
-              <Ionicons name="alert" size={10} color="#FFFFFF" />
-            </View>
-          )}
-
-          {visual.tipo === 'caixa_leite' && (
-            <View style={styles.pkgWrapper}>
-              <View style={[styles.cartonCap, { backgroundColor: corCat }]} />
-              <View style={[styles.cartonTopFold, { borderColor: corCat + '55' }]} />
-              <View style={[styles.cartonBody, { borderColor: isCritico ? '#EF4444' : corCat + '66' }]}>
-                <View style={[styles.pkgLiquidFill, { height: `${nivelEnchimento}%`, backgroundColor: corNivel + '28' }]} />
-                <Ionicons name={visual.icone} size={18} color={corCat} />
-                <Text style={styles.pkgCodeText}>{item.unidade}</Text>
-              </View>
-            </View>
-          )}
-
-          {visual.tipo === 'frasco_limpeza' && (
-            <View style={styles.pkgWrapper}>
-              <View style={[styles.sprayNozzle, { backgroundColor: corCat }]} />
-              <View style={[styles.sprayNeck, { backgroundColor: corCat + '99' }]} />
-              <View style={[styles.sprayBody, { borderColor: isCritico ? '#EF4444' : corCat + '66' }]}>
-                <View style={[styles.pkgLiquidFill, { height: `${nivelEnchimento}%`, backgroundColor: corNivel + '28' }]} />
-                <Ionicons name={visual.icone} size={18} color={corCat} />
-              </View>
-            </View>
-          )}
-
-          {visual.tipo === 'cesto_frescos' && (
-            <View style={styles.pkgWrapper}>
-              <View style={[styles.crateBody, { borderColor: isCritico ? '#EF4444' : corCat + '77' }]}>
-                <View style={[styles.pkgLiquidFill, { height: `${nivelEnchimento}%`, backgroundColor: corNivel + '26' }]} />
-                <Ionicons name={visual.icone} size={22} color={corCat} />
-                <View style={[styles.crateSlat, { backgroundColor: corCat + '40' }]} />
-              </View>
-            </View>
-          )}
-
-          {visual.tipo === 'bandeja_talho' && (
-            <View style={styles.pkgWrapper}>
-              <View style={[styles.trayBody, { borderColor: isCritico ? '#EF4444' : corCat + '77' }]}>
-                <View style={[styles.pkgLiquidFill, { height: `${nivelEnchimento}%`, backgroundColor: corNivel + '26' }]} />
-                <Ionicons name={visual.icone} size={20} color={corCat} />
-              </View>
-            </View>
-          )}
-
-          {(visual.tipo === 'frasco_mercearia' || visual.tipo === 'pote_lacticinio') && (
-            <View style={styles.pkgWrapper}>
-              <View style={[styles.jarLid, { backgroundColor: corCat }]} />
-              <View style={[styles.jarBody, { borderColor: isCritico ? '#EF4444' : corCat + '66' }]}>
-                <View style={[styles.pkgLiquidFill, { height: `${nivelEnchimento}%`, backgroundColor: corNivel + '28' }]} />
-                <Ionicons name={visual.icone} size={18} color={corCat} />
-              </View>
-            </View>
-          )}
-
-          <Text style={styles.shelfItemName} numberOfLines={2}>
-            {item.nome}
-          </Text>
-          <Text
-            style={[
-              styles.shelfItemDays,
-              isCritico && { color: '#DC2626', fontWeight: '800' }
-            ]}
-          >
-            {esgotado ? 'Esgotado' : dias === 999 ? `${item.preco.toFixed(2)}€` : `${dias}d rest.`}
-          </Text>
-        </TouchableOpacity>
-
-        <View style={[styles.shelfMiniControls, { backgroundColor: tema.card, borderColor: tema.border }]}>
-          <TouchableOpacity
-            style={styles.shelfMiniBtn}
-            onPress={() => alterarQuantidadeDespensa(item.id, -1)}
-          >
-            <Ionicons name="remove" size={13} color="#0F172A" />
-          </TouchableOpacity>
-          <View style={[styles.shelfMiniDivider, { backgroundColor: tema.border }]} />
-          <TouchableOpacity
-            style={styles.shelfMiniBtn}
-            onPress={() => alterarQuantidadeDespensa(item.id, 1)}
-          >
-            <Ionicons name="add" size={13} color="#4F46E5" />
-          </TouchableOpacity>
+          <Text style={styles.slotCountBadgeText}>{totalItens}</Text>
         </View>
-      </View>
+
+        {/* Sombra projetada na tábua de madeira */}
+        <View style={styles.objFloorShadow} />
+
+        {/* 1. LACTICÍNIOS -> PACOTE DE LEITE 3D (estilo Gresso/UHT da imagem) */}
+        {categoria === 'Lacticínios' && (
+          <View style={styles.obj3DStage}>
+            {/* Tampa 3D */}
+            <View style={styles.milkCap3D} />
+            {/* Topo inclinado 3D */}
+            <View style={styles.milkGable3D}>
+              <View style={styles.milkGableFront} />
+              <View style={styles.milkGableSide} />
+            </View>
+            {/* Corpo 3D com face frontal + face lateral direita em sombra */}
+            <View style={styles.milkBox3D}>
+              <View style={styles.milkFrontFace}>
+                <View style={styles.milkBrandStripe}>
+                  <Text style={styles.milkBrandText}>LEITE</Text>
+                </View>
+                <View style={styles.milkSplash} />
+                <Ionicons name="water" size={16} color="#16A34A" />
+              </View>
+              <View style={styles.milkSideFace} />
+            </View>
+          </View>
+        )}
+
+        {/* 2. FRESCOS -> CESTO / MONTE DE FRUTAS E LEGUMES 3D */}
+        {categoria === 'Frescos' && (
+          <View style={styles.obj3DStage}>
+            <View style={styles.fruitsCluster3D}>
+              {/* Frutas em camadas 3D */}
+              <View style={[styles.fruitSphere3D, { backgroundColor: '#FACC15', width: 28, height: 28, left: 10, bottom: 14 }]}>
+                <View style={styles.fruitShine} />
+              </View>
+              <View style={[styles.fruitSphere3D, { backgroundColor: '#EF4444', width: 26, height: 26, right: 10, bottom: 14 }]}>
+                <View style={styles.fruitShine} />
+              </View>
+              <View style={[styles.fruitSphere3D, { backgroundColor: '#FB923C', width: 25, height: 25, left: 24, bottom: 24 }]}>
+                <View style={styles.fruitShine} />
+              </View>
+              <View style={[styles.fruitSphere3D, { backgroundColor: '#22C55E', width: 24, height: 24, left: 18, bottom: 10 }]}>
+                <View style={styles.fruitShine} />
+              </View>
+              {/* Taça / Cesto 3D na base */}
+              <View style={styles.fruitBowl3D}>
+                <View style={styles.fruitBowlRim} />
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 3. TALHO -> CUVETE / BANDEJA DE CARNE 3D */}
+        {categoria === 'Talho' && (
+          <View style={styles.obj3DStage}>
+            <View style={styles.meatTray3D}>
+              {/* Borda da cuvete */}
+              <View style={styles.meatTrayOuter}>
+                {/* Interior com carne */}
+                <View style={styles.meatInner}>
+                  <View style={styles.meatTextureLine} />
+                  <View style={styles.meatTextureLine} />
+                  {/* Etiqueta vermelha redonda igual à imagem */}
+                  <View style={styles.meatSticker}>
+                    <Ionicons name="restaurant" size={11} color="#FFFFFF" />
+                  </View>
+                </View>
+                {/* Reflexo da película plástica */}
+                <View style={styles.meatWrapGlare} />
+              </View>
+              {/* Base 3D da bandeja */}
+              <View style={styles.meatTrayBottom3D} />
+            </View>
+          </View>
+        )}
+
+        {/* 4. MERCEARIA -> SACO DE ARROZ + FRASCO DE VIDRO 3D (como na imagem) */}
+        {categoria === 'Mercearia' && (
+          <View style={styles.obj3DStage}>
+            <View style={styles.pantryDryRow3D}>
+              {/* Frasco de vidro traseiro com tampa */}
+              <View style={styles.glassJar3D}>
+                <View style={styles.glassJarLid} />
+                <View style={styles.glassJarGlass}>
+                  <View style={styles.glassJarGrains} />
+                  <View style={styles.glassJarGlare} />
+                </View>
+              </View>
+
+              {/* Pacote de Arroz 3D à frente */}
+              <View style={styles.ricePack3D}>
+                <View style={styles.ricePackFront}>
+                  <View style={styles.riceLabel}>
+                    <Text style={styles.riceLabelTitle}>ARROZ</Text>
+                    <View style={styles.riceGrainIcon} />
+                  </View>
+                </View>
+                <View style={styles.ricePackSide} />
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 5. BEBIDAS -> GARRAFA 3D COM LÍQUIDO E RÓTULO */}
+        {categoria === 'Bebidas' && (
+          <View style={styles.obj3DStage}>
+            <View style={styles.bottle3D}>
+              <View style={styles.bottleCap3D} />
+              <View style={styles.bottleNeck3D} />
+              <View style={styles.bottleBody3D}>
+                <View style={styles.bottleLiquid3D} />
+                <View style={styles.bottleLabel3D}>
+                  <Ionicons name="wine" size={14} color="#EC4899" />
+                </View>
+                <View style={styles.bottleHighlight3D} />
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 6. LIMPEZA -> PULVERIZADOR 3D */}
+        {categoria === 'Limpeza' && (
+          <View style={styles.obj3DStage}>
+            <View style={styles.spray3D}>
+              <View style={styles.sprayHead3D}>
+                <View style={styles.sprayTip3D} />
+              </View>
+              <View style={styles.sprayNeck3D} />
+              <View style={styles.sprayBody3D}>
+                <View style={styles.sprayLiquid3D} />
+                <Ionicons name="sparkles" size={16} color="#0284C7" />
+                <View style={styles.bottleHighlight3D} />
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* Placa de etiqueta na frente da prateleira */}
+        <View style={styles.shelfNamePlate}>
+          <Text style={styles.shelfNamePlateText} numberOfLines={1}>
+            {categoria}
+          </Text>
+        </View>
+      </TouchableOpacity>
     );
   };
 
-  // --- ABA 1: DESPENSA ---
+  // --- ABA 1: DESPENSA 3D ---
   const renderDespensa = () => {
-    let lista = produtos.filter((p) => {
-      const matchCat = categoriaFiltro === 'Todas' || p.categoria === categoriaFiltro;
-      const matchPesq = p.nome.toLowerCase().includes(pesquisa.toLowerCase());
-      return matchCat && matchPesq;
-    });
-
-    if (ordenacao === 'urgencia') {
-      lista = [...lista].sort(
-        (a, b) =>
-          calcularDias(a.quantidade, a.consumoDiario, a.diasParaEsgotar) -
-          calcularDias(b.quantidade, b.consumoDiario, b.diasParaEsgotar)
-      );
-    } else {
-      lista = [...lista].sort((a, b) => a.nome.localeCompare(b.nome));
-    }
-
-    const categoriasParaMostrar =
-      categoriaFiltro === 'Todas'
-        ? CATEGORIAS.filter((cat) => lista.some((p) => p.categoria === cat))
-        : [categoriaFiltro];
+    const resultadosPesquisa = pesquisa.trim()
+      ? produtos.filter((p) => p.nome.toLowerCase().includes(pesquisa.toLowerCase()))
+      : [];
 
     return (
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.brandTag}>PANTRYMATH PRO • ONLINE</Text>
+            <Text style={styles.brandTag}>PANTRYMATH PRO • ARMÁRIO 3D</Text>
             <Text style={styles.pageTitle}>{nomeCasa}</Text>
           </View>
-
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <View style={[styles.viewSwitchBox, { backgroundColor: tema.card, borderColor: tema.border }]}>
-              <TouchableOpacity
-                style={[styles.viewSwitchBtn, vistaDespensa === 'prateleiras' && styles.viewSwitchBtnActive]}
-                onPress={() => setVistaDespensa('prateleiras')}
-              >
-                <Ionicons
-                  name="grid"
-                  size={14}
-                  color={vistaDespensa === 'prateleiras' ? '#FFFFFF' : '#64748B'}
-                />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.viewSwitchBtn, vistaDespensa === 'lista' && styles.viewSwitchBtnActive]}
-                onPress={() => setVistaDespensa('lista')}
-              >
-                <Ionicons
-                  name="list"
-                  size={15}
-                  color={vistaDespensa === 'lista' ? '#FFFFFF' : '#64748B'}
-                />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              style={[styles.sortPill, { backgroundColor: tema.card, borderColor: tema.border }]}
-              onPress={() => setOrdenacao(ordenacao === 'urgencia' ? 'nome' : 'urgencia')}
-            >
-              <Ionicons name="swap-vertical" size={14} color="#4F46E5" />
-              <Text style={styles.sortPillText}>
-                {ordenacao === 'urgencia' ? 'Urgência' : 'A-Z'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={[styles.sortPill, { backgroundColor: tema.card, borderColor: tema.border }]}
+            onPress={sincronizarTudo}
+          >
+            <Ionicons name="refresh" size={15} color="#4F46E5" />
+          </TouchableOpacity>
         </View>
 
+        {/* KPIs compactos */}
         <View style={styles.kpiRow}>
           <View style={[styles.kpiCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
-            <Text style={styles.kpiLabel}>ITENS ATIVOS</Text>
+            <Text style={styles.kpiLabel}>PRODUTOS</Text>
             <Text style={styles.kpiValue}>{produtos.length}</Text>
           </View>
           <View style={[styles.kpiCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
@@ -857,11 +779,12 @@ export default function App() {
           </View>
         </View>
 
+        {/* Pesquisa rápida */}
         <View style={[styles.searchBox, { backgroundColor: tema.card, borderColor: tema.border }]}>
           <Ionicons name="search" size={18} color="#94A3B8" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Pesquisar na despensa..."
+            placeholder="Procurar produto na despensa..."
             placeholderTextColor="#94A3B8"
             value={pesquisa}
             onChangeText={setPesquisa}
@@ -873,167 +796,91 @@ export default function App() {
           )}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow}>
-          {['Todas', ...CATEGORIAS].map((cat) => {
-            const ativo = categoriaFiltro === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                style={[
-                  styles.chip,
-                  { backgroundColor: tema.card, borderColor: tema.border },
-                  ativo && styles.chipAtivo
-                ]}
-                onPress={() => setCategoriaFiltro(cat)}
-              >
-                <Text style={[styles.chipText, ativo && styles.chipTextAtivo]}>{cat}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {/* Resultados instantâneos se o utilizador estiver a pesquisar */}
+        {pesquisa.trim().length > 0 && (
+          <View style={[styles.searchResultsCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
+            <Text style={styles.searchResultsHeader}>
+              Resultados ({resultadosPesquisa.length}) — toca para abrir categoria
+            </Text>
+            {resultadosPesquisa.length === 0 ? (
+              <Text style={styles.metaText}>Nenhum produto encontrado com "{pesquisa}".</Text>
+            ) : (
+              resultadosPesquisa.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.searchResultRow}
+                  onPress={() => {
+                    setPesquisa('');
+                    setCategoriaModal(item.categoria);
+                  }}
+                >
+                  <Text style={{ fontWeight: '700', color: '#0F172A' }}>{item.nome}</Text>
+                  <Text style={styles.metaText}>
+                    {item.quantidade} {item.unidade} • {item.categoria}
+                  </Text>
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
+        )}
 
         {carregandoDados ? (
-          <ActivityIndicator size="large" color="#4F46E5" style={{ marginVertical: 30 }} />
-        ) : lista.length === 0 ? (
-          <View style={[styles.emptyBox, { backgroundColor: tema.card, borderColor: tema.border }]}>
-            <Ionicons name="cube-outline" size={34} color="#94A3B8" />
-            <Text style={styles.emptyTitle}>Despensa Vazia</Text>
-            <Text style={styles.emptySub}>
-              Vai à aba Compras para registar a tua primeira compra e encher as prateleiras.
-            </Text>
-          </View>
-        ) : vistaDespensa === 'prateleiras' ? (
-          <View style={styles.cupboardFrame}>
-            {categoriasParaMostrar.map((cat) => {
-              const itensCat = lista.filter((p) => p.categoria === cat);
-              if (itensCat.length === 0) return null;
-              const corCat = CORES_CATEGORIA[cat] || '#4F46E5';
-              const iconeCat = ICONES_CATEGORIA[cat] || 'cube-outline';
-              const valorCat = itensCat.reduce((acc, i) => acc + i.quantidade * i.preco, 0);
-
-              return (
-                <View
-                  key={cat}
-                  style={[
-                    styles.shelfUnit,
-                    { backgroundColor: tema.shelfBack, borderColor: tema.border }
-                  ]}
-                >
-                  <View style={styles.shelfHeader}>
-                    <View style={styles.shelfTitleGroup}>
-                      <View style={[styles.shelfIconPill, { backgroundColor: corCat + '20' }]}>
-                        <Ionicons name={iconeCat} size={15} color={corCat} />
-                      </View>
-                      <Text style={styles.shelfCategoryTitle}>{cat}</Text>
-                      <View style={styles.shelfCountPill}>
-                        <Text style={styles.shelfCountText}>{itensCat.length}</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.shelfValueText}>{valorCat.toFixed(2)}€</Text>
-                  </View>
-
-                  <View style={styles.shelfItemsGrid}>
-                    {itensCat.map((item) => renderItemPrateleira(item))}
-                  </View>
-
-                  <View style={[styles.shelfPlank, { backgroundColor: tema.shelfWood }]}>
-                    <View style={[styles.shelfPlankEdge, { backgroundColor: tema.shelfShadow }]} />
-                  </View>
-                </View>
-              );
-            })}
-          </View>
+          <ActivityIndicator size="large" color="#4F46E5" style={{ marginVertical: 40 }} />
         ) : (
-          lista.map((item) => {
-            const dias = calcularDias(item.quantidade, item.consumoDiario, item.diasParaEsgotar);
-            const isCritico = dias <= diasAlerta;
-            const corCat = CORES_CATEGORIA[item.categoria] || '#4F46E5';
-            const progresso = dias === 999 ? 100 : Math.min(100, Math.round((dias / 14) * 100));
+          /* --- ARMÁRIO DE DESPENSA 3D EM MADEIRA --- */
+          <View style={styles.cabinet3DOuter}>
+            {/* Sanca / Topo de Madeira 3D */}
+            <View style={styles.cabinetTopCrown}>
+              <View style={styles.cabinetTopHighlight} />
+            </View>
 
-            return (
-              <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.9}
-                onPress={() => setProdutoModalId(item.id)}
-                onLongPress={() => removerProdutoDespensa(item.id, item.nome)}
-                style={[
-                  styles.productCard,
-                  { backgroundColor: tema.card, borderColor: tema.border },
-                  isCritico && styles.productCardAlert
-                ]}
-              >
-                <View style={styles.productTopRow}>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.metaRow}>
-                      <View style={[styles.catBadge, { backgroundColor: corCat + '18' }]}>
-                        <Text style={[styles.catBadgeText, { color: corCat }]}>
-                          {item.categoria.toUpperCase()}
-                        </Text>
-                      </View>
-                      <Text style={styles.metaText}>Val: {item.validade}</Text>
-                      <Text style={styles.metaText}>• {item.preco.toFixed(2)}€</Text>
-                    </View>
-                    <Text style={styles.productName}>{item.nome}</Text>
-                  </View>
+            {/* Interior do Armário com Paredes Laterais 3D */}
+            <View style={styles.cabinetInterior}>
+              <View style={styles.cabinetSideWallLeft} />
+              <View style={styles.cabinetSideWallRight} />
 
-                  <View style={styles.qtyControls}>
-                    <TouchableOpacity
-                      style={[styles.qtyBtn, { backgroundColor: tema.accentBg }]}
-                      onPress={() => alterarQuantidadeDespensa(item.id, -1)}
-                    >
-                      <Ionicons name="remove" size={16} color="#0F172A" />
-                    </TouchableOpacity>
-
-                    <View style={styles.qtyDisplay}>
-                      <Text style={styles.qtyNum}>{item.quantidade}</Text>
-                      <Text style={styles.qtyUnit}>{item.unidade}</Text>
-                    </View>
-
-                    <TouchableOpacity
-                      style={[styles.qtyBtn, styles.qtyBtnPlus]}
-                      onPress={() => alterarQuantidadeDespensa(item.id, 1)}
-                    >
-                      <Ionicons name="add" size={16} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  </View>
+              {/* PRATELEIRA 1 (SUPERIOR): LACTICÍNIOS, FRESCOS, TALHO */}
+              <View style={styles.shelfBay3D}>
+                <View style={styles.shelfBayBackShadow} />
+                <View style={styles.shelfBayObjectsRow}>
+                  {renderObjeto3DCategoria('Lacticínios')}
+                  {renderObjeto3DCategoria('Frescos')}
+                  {renderObjeto3DCategoria('Talho')}
                 </View>
+                {/* Plano horizontal 3D da madeira onde os objetos assentam */}
+                <View style={styles.woodShelfDeck3D} />
+                {/* Espessura frontal da tábua de madeira */}
+                <View style={styles.woodShelfFrontEdge3D} />
+              </View>
 
-                <View style={[styles.runwayContainer, { borderTopColor: tema.accentBg }]}>
-                  <View style={styles.runwayHeader}>
-                    <Text style={[styles.runwayText, isCritico && { color: '#DC2626', fontWeight: '700' }]}>
-                      {dias === 0
-                        ? 'STOCK ESGOTADO'
-                        : dias === 999
-                        ? 'Consumo ainda não calculado'
-                        : `Autonomia estimada: ${dias} ${dias === 1 ? 'dia' : 'dias'}`}
-                    </Text>
-                    <Text style={styles.consumoRate}>{item.consumoDiario} {item.unidade}/dia</Text>
-                  </View>
-                  <View style={[styles.progressTrack, { backgroundColor: tema.accentBg }]}>
-                    <View
-                      style={[
-                        styles.progressFill,
-                        {
-                          width: `${progresso}%`,
-                          backgroundColor: isCritico ? '#EF4444' : '#10B981'
-                        }
-                      ]}
-                    />
-                  </View>
+              {/* PRATELEIRA 2 (INFERIOR): MERCEARIA, BEBIDAS, LIMPEZA */}
+              <View style={styles.shelfBay3D}>
+                <View style={styles.shelfBayBackShadow} />
+                <View style={styles.shelfBayObjectsRow}>
+                  {renderObjeto3DCategoria('Mercearia')}
+                  {renderObjeto3DCategoria('Bebidas')}
+                  {renderObjeto3DCategoria('Limpeza')}
                 </View>
-              </TouchableOpacity>
-            );
-          })
+                {/* Plano horizontal 3D da madeira */}
+                <View style={styles.woodShelfDeck3D} />
+                {/* Espessura frontal da tábua de madeira */}
+                <View style={styles.woodShelfFrontEdge3D} />
+              </View>
+            </View>
+
+            {/* Rodapé do Armário */}
+            <View style={styles.cabinetBasePlinth} />
+          </View>
         )}
 
         <Text style={styles.hintFooter}>
-          Toca numa embalagem para ver detalhes • Usa - / + para registar consumo em tempo real.
+          Toca num produto da prateleira para abrir a categoria • Para adicionar novos itens, usa a aba Compras.
         </Text>
       </ScrollView>
     );
   };
 
-  // --- ABA 2: COMPRAS ---
+  // --- ABA 2: COMPRAS (ÚNICO LOCAL ONDE SE ADICIONAM PRODUTOS) ---
   const renderCompras = () => (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
       <View style={styles.headerRow}>
@@ -1082,7 +929,7 @@ export default function App() {
           onPress={finalizarCompra}
         >
           <Ionicons name="checkmark-done-circle" size={18} color="#4F46E5" />
-          <Text style={styles.finishBtnText}>Finalizar e Enviar para Despensa</Text>
+          <Text style={styles.finishBtnText}>Finalizar e Guardar na Despensa</Text>
         </TouchableOpacity>
       </View>
 
@@ -1092,7 +939,7 @@ export default function App() {
           <Ionicons name="cart-outline" size={32} color="#94A3B8" />
           <Text style={styles.emptyTitle}>Carrinho Vazio</Text>
           <Text style={styles.emptySub}>
-            Usa o botão "Adicionar" acima ou escolhe uma sugestão de rutura abaixo.
+            Usa o botão "Adicionar" acima para registar os produtos que compraste e enviá-los para a despensa.
           </Text>
         </View>
       ) : (
@@ -1102,6 +949,13 @@ export default function App() {
             style={[styles.shoppingCard, { backgroundColor: tema.card, borderColor: tema.border }]}
           >
             <View style={{ flex: 1 }}>
+              <View style={styles.metaRow}>
+                <View style={[styles.catBadge, { backgroundColor: (CORES_CATEGORIA[item.categoria] || '#4F46E5') + '18' }]}>
+                  <Text style={[styles.catBadgeText, { color: CORES_CATEGORIA[item.categoria] || '#4F46E5' }]}>
+                    {item.categoria.toUpperCase()}
+                  </Text>
+                </View>
+              </View>
               <Text style={styles.productName}>{item.nome}</Text>
               <Text style={styles.metaText}>
                 {item.quantidade} {item.unidade} × {item.preco.toFixed(2)}€ ={' '}
@@ -1232,7 +1086,7 @@ export default function App() {
         <Text style={styles.sectionTitle}>Capital Alocado por Categoria</Text>
         <View style={[styles.chartCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
           {Object.keys(gastosPorCat).length === 0 ? (
-            <Text style={styles.metaText}>Adiciona produtos para ver a distribuição.</Text>
+            <Text style={styles.metaText}>Adiciona produtos nas Compras para ver a distribuição.</Text>
           ) : (
             Object.entries(gastosPorCat).map(([cat, val]) => {
               const percentagem = valorTotalStock > 0 ? Math.round((val / valorTotalStock) * 100) : 0;
@@ -1398,7 +1252,22 @@ export default function App() {
     </ScrollView>
   );
 
-  const produtoAtivoModal = produtos.find((p) => p.id === produtoModalId);
+  // Produtos da categoria aberta no Pop-up de ecrã quase inteiro
+  const itensDaCategoriaAberta = categoriaModal
+    ? produtos
+        .filter((p) => p.categoria === categoriaModal)
+        .sort(
+          (a, b) =>
+            calcularDias(a.quantidade, a.consumoDiario, a.diasParaEsgotar) -
+            calcularDias(b.quantidade, b.consumoDiario, b.diasParaEsgotar)
+        )
+    : [];
+
+  const valorCategoriaAberta = itensDaCategoriaAberta.reduce(
+    (acc, item) => acc + item.quantidade * item.preco,
+    0
+  );
+
   const badgeCompras = carrinho.length || criticos.length;
 
   return (
@@ -1412,10 +1281,9 @@ export default function App() {
         {abaAtiva === 'config' && renderConfiguracoes()}
       </View>
 
-      {/* --- NOVA BARRA DE NAVEGAÇÃO (DESPENSA NO CENTRO COM CÍRCULO ELEVADO) --- */}
+      {/* --- BARRA DE NAVEGAÇÃO INFERIOR --- */}
       <View style={styles.tabBarOuter}>
         <View style={[styles.tabBar, { backgroundColor: tema.card }]}>
-          {/* ESQUERDA: COMPRAS */}
           <View style={styles.tabLeftZone}>
             <TouchableOpacity
               activeOpacity={0.75}
@@ -1440,7 +1308,6 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
-          {/* CENTRO: DESPENSA (CÍRCULO AZUL ELEVADO COM ARMÁRIO DE 2 PORTAS) */}
           <View style={styles.tabCenterZone}>
             <TouchableOpacity
               activeOpacity={0.85}
@@ -1450,7 +1317,6 @@ export default function App() {
                 abaAtiva === 'despensa' && styles.centerPantryCircleActive
               ]}
             >
-              {/* Ícone vetorial de armário/despensa de duas portas igual ao desenho */}
               <View style={styles.pantryDoorsIcon}>
                 <View style={styles.pantryDoorLeft}>
                   <View style={styles.pantryDoorHandle} />
@@ -1462,7 +1328,6 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
-          {/* DIREITA: ESTATÍSTICAS E CONFIGURAÇÕES */}
           <View style={styles.tabRightZone}>
             <TouchableOpacity
               activeOpacity={0.75}
@@ -1497,109 +1362,190 @@ export default function App() {
         </View>
       </View>
 
-      {/* MODAL DE DETALHES DO PRODUTO NA PRATELEIRA */}
-      <Modal visible={Boolean(produtoAtivoModal)} animationType="fade" transparent>
-        <View style={styles.modalOverlay}>
-          {produtoAtivoModal && (() => {
-            const dias = calcularDias(
-              produtoAtivoModal.quantidade,
-              produtoAtivoModal.consumoDiario,
-              produtoAtivoModal.diasParaEsgotar
-            );
-            const corCat = CORES_CATEGORIA[produtoAtivoModal.categoria] || '#4F46E5';
-            const isCritico = dias <= diasAlerta;
-
+      {/* --- POP-UP DE ECRÃ QUASE INTEIRO AO CLICAR NUM TIPO DE PRODUTO DA DESPENSA --- */}
+      <Modal visible={Boolean(categoriaModal)} animationType="slide" transparent>
+        <View style={styles.fullPopupOverlay}>
+          {categoriaModal && (() => {
+            const corCat = CORES_CATEGORIA[categoriaModal] || '#4F46E5';
             return (
-              <View style={[styles.modalSheet, { backgroundColor: tema.card }]}>
-                <View style={styles.modalHeader}>
-                  <View style={[styles.catBadge, { backgroundColor: corCat + '18' }]}>
-                    <Text style={[styles.catBadgeText, { color: corCat }]}>
-                      {produtoAtivoModal.categoria.toUpperCase()}
+              <View style={[styles.fullPopupSheet, { backgroundColor: tema.bg }]}>
+                {/* Cabeçalho do Pop-up */}
+                <View style={[styles.fullPopupHeader, { backgroundColor: tema.card, borderBottomColor: tema.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <View style={[styles.catBadge, { backgroundColor: corCat + '18', alignSelf: 'flex-start', marginBottom: 4 }]}>
+                      <Text style={[styles.catBadgeText, { color: corCat }]}>
+                        PRATELEIRA DA DESPENSA
+                      </Text>
+                    </View>
+                    <Text style={styles.fullPopupTitle}>{categoriaModal}</Text>
+                    <Text style={styles.metaText}>
+                      {itensDaCategoriaAberta.length}{' '}
+                      {itensDaCategoriaAberta.length === 1 ? 'produto' : 'produtos'} • Valor em stock:{' '}
+                      <Text style={{ fontWeight: '800', color: '#0F172A' }}>
+                        {valorCategoriaAberta.toFixed(2)}€
+                      </Text>
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={() => setProdutoModalId(null)}>
-                    <Ionicons name="close-circle" size={26} color="#94A3B8" />
+
+                  <TouchableOpacity
+                    style={styles.fullPopupCloseBtn}
+                    onPress={() => setCategoriaModal(null)}
+                  >
+                    <Ionicons name="close" size={24} color="#0F172A" />
                   </TouchableOpacity>
                 </View>
 
-                <Text style={styles.detailTitle}>{produtoAtivoModal.nome}</Text>
-                <Text style={styles.metaText}>
-                  Validade: {produtoAtivoModal.validade} • Preço unit.: {produtoAtivoModal.preco.toFixed(2)}€
-                </Text>
+                {/* Lista de todos os produtos dessa categoria */}
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+                >
+                  {itensDaCategoriaAberta.length === 0 ? (
+                    <View style={[styles.emptyBox, { backgroundColor: tema.card, borderColor: tema.border, marginTop: 20 }]}>
+                      <Ionicons name="cube-outline" size={42} color="#94A3B8" />
+                      <Text style={styles.emptyTitle}>Nenhum produto em {categoriaModal}</Text>
+                      <Text style={styles.emptySub}>
+                        Os produtos só entram na despensa através das compras. Vai à aba Compras para adicionar itens de {categoriaModal}.
+                      </Text>
+                      <TouchableOpacity
+                        style={[styles.submitBtn, { paddingHorizontal: 24, marginTop: 18 }]}
+                        onPress={() => {
+                          setNovaCategoria(categoriaModal);
+                          setCategoriaModal(null);
+                          setAbaAtiva('compras');
+                        }}
+                      >
+                        <Text style={styles.submitBtnText}>Ir para Compras</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    itensDaCategoriaAberta.map((item) => {
+                      const dias = calcularDias(
+                        item.quantidade,
+                        item.consumoDiario,
+                        item.diasParaEsgotar
+                      );
+                      const esgotado = item.quantidade <= 0;
+                      const isCritico = dias <= diasAlerta;
+                      const progresso = esgotado
+                        ? 0
+                        : dias === 999
+                        ? 85
+                        : Math.min(100, Math.round((dias / 14) * 100));
 
-                <View style={[styles.detailMetricsBox, { backgroundColor: tema.bg, borderColor: tema.border }]}>
-                  <View style={styles.detailMetricCol}>
-                    <Text style={styles.detailMetricLabel}>EM STOCK</Text>
-                    <Text style={styles.detailMetricValue}>
-                      {produtoAtivoModal.quantidade} {produtoAtivoModal.unidade}
-                    </Text>
-                  </View>
-                  <View style={[styles.detailDividerV, { backgroundColor: tema.border }]} />
-                  <View style={styles.detailMetricCol}>
-                    <Text style={styles.detailMetricLabel}>AUTONOMIA</Text>
-                    <Text style={[styles.detailMetricValue, isCritico && { color: '#DC2626' }]}>
-                      {dias === 0 ? 'Esgotado' : dias === 999 ? 'N/D' : `${dias} dias`}
-                    </Text>
-                  </View>
-                  <View style={[styles.detailDividerV, { backgroundColor: tema.border }]} />
-                  <View style={styles.detailMetricCol}>
-                    <Text style={styles.detailMetricLabel}>CONSUMO/DIA</Text>
-                    <Text style={styles.detailMetricValue}>
-                      {produtoAtivoModal.consumoDiario} {produtoAtivoModal.unidade}
-                    </Text>
-                  </View>
-                </View>
+                      return (
+                        <View
+                          key={item.id}
+                          style={[
+                            styles.popupProductCard,
+                            { backgroundColor: tema.card, borderColor: tema.border },
+                            isCritico && styles.productCardAlert
+                          ]}
+                        >
+                          <View style={styles.popupProductTop}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.popupProductName}>{item.nome}</Text>
+                              <Text style={styles.metaText}>
+                                Validade: {item.validade} • {item.preco.toFixed(2)}€/{item.unidade}
+                              </Text>
+                            </View>
 
-                <Text style={styles.fieldLabel}>Registar Movimento Rápido</Text>
-                <View style={styles.detailActionsRow}>
-                  <TouchableOpacity
-                    style={[styles.detailActionBtn, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
-                    onPress={() => alterarQuantidadeDespensa(produtoAtivoModal.id, -1)}
-                  >
-                    <Text style={{ color: '#DC2626', fontWeight: '800', fontSize: 13 }}>− 1 {produtoAtivoModal.unidade}</Text>
-                  </TouchableOpacity>
+                            <View style={styles.popupStockPill}>
+                              <Text style={styles.popupStockNum}>{item.quantidade}</Text>
+                              <Text style={styles.popupStockUnit}>{item.unidade}</Text>
+                            </View>
+                          </View>
 
-                  <TouchableOpacity
-                    style={[styles.detailActionBtn, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
-                    onPress={() => alterarQuantidadeDespensa(produtoAtivoModal.id, -0.5)}
-                  >
-                    <Text style={{ color: '#DC2626', fontWeight: '800', fontSize: 13 }}>− 0.5</Text>
-                  </TouchableOpacity>
+                          {/* Barra de autonomia */}
+                          <View style={[styles.runwayContainer, { borderTopColor: tema.accentBg }]}>
+                            <View style={styles.runwayHeader}>
+                              <Text
+                                style={[
+                                  styles.runwayText,
+                                  isCritico && { color: '#DC2626', fontWeight: '700' }
+                                ]}
+                              >
+                                {esgotado
+                                  ? 'STOCK ESGOTADO'
+                                  : dias === 999
+                                  ? 'Consumo ainda não calculado'
+                                  : `Autonomia estimada: ${dias} ${dias === 1 ? 'dia' : 'dias'}`}
+                              </Text>
+                              <Text style={styles.consumoRate}>
+                                {item.consumoDiario} {item.unidade}/dia
+                              </Text>
+                            </View>
+                            <View style={[styles.progressTrack, { backgroundColor: tema.accentBg }]}>
+                              <View
+                                style={[
+                                  styles.progressFill,
+                                  {
+                                    width: `${progresso}%`,
+                                    backgroundColor: isCritico ? '#EF4444' : '#10B981'
+                                  }
+                                ]}
+                              />
+                            </View>
+                          </View>
 
-                  <TouchableOpacity
-                    style={[styles.detailActionBtn, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}
-                    onPress={() => alterarQuantidadeDespensa(produtoAtivoModal.id, 1)}
-                  >
-                    <Text style={{ color: '#4F46E5', fontWeight: '800', fontSize: 13 }}>+ 1 {produtoAtivoModal.unidade}</Text>
-                  </TouchableOpacity>
-                </View>
+                          {/* Ações permitidas na despensa: CONSUMIR (-), PEDIR NAS COMPRAS, ELIMINAR */}
+                          <View style={styles.popupActionsRow}>
+                            <TouchableOpacity
+                              disabled={esgotado}
+                              style={[
+                                styles.consumeBtn,
+                                esgotado && { opacity: 0.4 }
+                              ]}
+                              onPress={() => consumirProdutoDespensa(item.id, 1)}
+                            >
+                              <Ionicons name="remove-circle-outline" size={16} color="#DC2626" />
+                              <Text style={styles.consumeBtnText}>Consumir 1</Text>
+                            </TouchableOpacity>
 
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-                  <TouchableOpacity
-                    style={[styles.submitBtn, { flex: 1, marginTop: 0, backgroundColor: '#10B981' }]}
-                    onPress={() => {
-                      adicionarSugestaoAoCarrinho(produtoAtivoModal);
-                      setProdutoModalId(null);
-                      notificar('Adicionado ao Carrinho', `${produtoAtivoModal.nome} (+${reposicaoAuto}) foi adicionado à lista de compras.`);
-                    }}
-                  >
-                    <Text style={styles.submitBtnText}>+ Lista Compras</Text>
-                  </TouchableOpacity>
+                            <TouchableOpacity
+                              disabled={esgotado}
+                              style={[
+                                styles.consumeBtn,
+                                esgotado && { opacity: 0.4 }
+                              ]}
+                              onPress={() => consumirProdutoDespensa(item.id, 0.5)}
+                            >
+                              <Text style={styles.consumeBtnText}>− 0.5</Text>
+                            </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[styles.removeModalBtn]}
-                    onPress={() => removerProdutoDespensa(produtoAtivoModal.id, produtoAtivoModal.nome)}
-                  >
-                    <Ionicons name="trash-outline" size={20} color="#DC2626" />
-                  </TouchableOpacity>
-                </View>
+                            <TouchableOpacity
+                              style={styles.cartSendBtn}
+                              onPress={() => {
+                                adicionarSugestaoAoCarrinho(item);
+                                notificar(
+                                  'Adicionado às Compras',
+                                  `${item.nome} (+${reposicaoAuto}) foi colocado no carrinho.`
+                                );
+                              }}
+                            >
+                              <Ionicons name="cart-outline" size={15} color="#4F46E5" />
+                              <Text style={styles.cartSendBtnText}>Comprar</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                              style={styles.trashMiniBtn}
+                              onPress={() => removerProdutoDespensa(item.id, item.nome)}
+                            >
+                              <Ionicons name="trash-outline" size={16} color="#64748B" />
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      );
+                    })
+                  )}
+                </ScrollView>
               </View>
             );
           })()}
         </View>
       </Modal>
 
-      {/* MODAL DE ADICIONAR AO CARRINHO */}
+      {/* --- MODAL DE ADICIONAR AO CARRINHO (ABA COMPRAS) --- */}
       <Modal visible={modalVisivel} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { backgroundColor: tema.card }]}>
@@ -1614,13 +1560,13 @@ export default function App() {
               <Text style={styles.fieldLabel}>Nome do Produto *</Text>
               <TextInput
                 style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border }]}
-                placeholder="Ex: Leite Meio-Gordo, Ovos M..."
+                placeholder="Ex: Queijo Flamengo, Leite, Arroz..."
                 placeholderTextColor="#94A3B8"
                 value={novoNome}
                 onChangeText={setNovoNome}
               />
 
-              <Text style={styles.fieldLabel}>Categoria</Text>
+              <Text style={styles.fieldLabel}>Categoria na Despensa</Text>
               <View style={styles.pillGrid}>
                 {CATEGORIAS.map((cat) => (
                   <TouchableOpacity
@@ -1731,187 +1677,652 @@ const styles = StyleSheet.create({
   authErrorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, padding: 12, borderRadius: 12, marginBottom: 14 },
   authErrorText: { color: '#DC2626', fontSize: 12, fontWeight: '600', flex: 1 },
   scrollContent: { padding: 20, paddingTop: 42, paddingBottom: 125 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 16 },
   brandTag: { fontSize: 11, fontWeight: '800', color: '#4F46E5', letterSpacing: 1.2, marginBottom: 2 },
   pageTitle: { fontSize: 25, fontWeight: '800', color: '#0F172A', letterSpacing: -0.5 },
   pageSubtitle: { fontSize: 13, color: '#64748B', marginBottom: 20, marginTop: 2 },
-  viewSwitchBox: { flexDirection: 'row', borderRadius: 12, borderWidth: 1, padding: 3 },
-  viewSwitchBtn: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 9 },
-  viewSwitchBtnActive: { backgroundColor: '#4F46E5' },
   sortPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
-  sortPillText: { color: '#4F46E5', fontSize: 12, fontWeight: '700' },
-  kpiRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  kpiCard: { flex: 1, borderRadius: 16, padding: 14, borderWidth: 1, elevation: 1 },
+  kpiRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  kpiCard: { flex: 1, borderRadius: 16, padding: 12, borderWidth: 1, elevation: 1 },
   kpiCardAlert: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
   kpiLabel: { fontSize: 10, fontWeight: '700', color: '#64748B', letterSpacing: 0.5 },
-  kpiValue: { fontSize: 20, fontWeight: '800', color: '#0F172A', marginTop: 4 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, marginBottom: 14 },
+  kpiValue: { fontSize: 19, fontWeight: '800', color: '#0F172A', marginTop: 3 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, marginBottom: 16 },
   searchInput: { flex: 1, fontSize: 14, color: '#0F172A' },
-  chipsRow: { marginBottom: 16 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, marginRight: 8, borderWidth: 1 },
-  chipAtivo: { backgroundColor: '#0F172A', borderColor: '#0F172A' },
-  chipText: { color: '#475569', fontSize: 12, fontWeight: '600' },
-  chipTextAtivo: { color: '#FFFFFF', fontWeight: '700' },
+  searchResultsCard: { borderRadius: 16, padding: 14, borderWidth: 1, marginBottom: 16 },
+  searchResultsHeader: { fontSize: 11, fontWeight: '800', color: '#4F46E5', marginBottom: 8, textTransform: 'uppercase' },
+  searchResultRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
 
-  // --- ESTILOS DAS PRATELEIRAS ---
-  cupboardFrame: { gap: 18 },
-  shelfUnit: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingTop: 14,
+  // --- ARMÁRIO 3D EM MADEIRA ---
+  cabinet3DOuter: {
+    borderRadius: 22,
     overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 }
+    elevation: 8,
+    shadowColor: '#451A03',
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 }
   },
-  shelfHeader: {
+  cabinetTopCrown: {
+    height: 18,
+    backgroundColor: '#78350F',
+    borderBottomWidth: 3,
+    borderBottomColor: '#451A03',
+    justifyContent: 'flex-start'
+  },
+  cabinetTopHighlight: {
+    height: 4,
+    backgroundColor: '#92400E'
+  },
+  cabinetInterior: {
+    backgroundColor: '#EFE4D2',
+    position: 'relative',
+    paddingHorizontal: 10
+  },
+  cabinetSideWallLeft: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 12,
+    backgroundColor: '#92400E',
+    borderRightWidth: 2,
+    borderRightColor: '#5C2607',
+    zIndex: 5
+  },
+  cabinetSideWallRight: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: 12,
+    backgroundColor: '#92400E',
+    borderLeftWidth: 2,
+    borderLeftColor: '#5C2607',
+    zIndex: 5
+  },
+  shelfBay3D: {
+    paddingTop: 22,
+    position: 'relative'
+  },
+  shelfBayBackShadow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 22,
+    backgroundColor: 'rgba(69, 26, 3, 0.14)'
+  },
+  shelfBayObjectsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 14
+    justifyContent: 'space-around',
+    alignItems: 'flex-end',
+    paddingHorizontal: 6,
+    zIndex: 4,
+    marginBottom: -10 // Os objetos pousam em cima da superfície horizontal 3D da madeira
   },
-  shelfTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  shelfIconPill: { width: 28, height: 28, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  shelfCategoryTitle: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  shelfCountPill: { backgroundColor: 'rgba(15,23,42,0.08)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
-  shelfCountText: { fontSize: 11, fontWeight: '800', color: '#334155' },
-  shelfValueText: { fontSize: 13, fontWeight: '800', color: '#475569' },
-  shelfItemsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 12,
-    gap: 12,
-    justifyContent: 'flex-start',
-    paddingBottom: 6
+  woodShelfDeck3D: {
+    height: 22,
+    backgroundColor: '#E5C69B',
+    borderTopWidth: 1,
+    borderTopColor: '#D4AF7A',
+    marginHorizontal: 2
   },
-  shelfSlot: {
-    width: '30%',
-    minWidth: 92,
-    maxWidth: 125,
+  woodShelfFrontEdge3D: {
+    height: 16,
+    backgroundColor: '#B47B44',
+    borderTopWidth: 1.5,
+    borderTopColor: '#F3D9B1',
+    borderBottomWidth: 3,
+    borderBottomColor: '#78350F',
+    marginHorizontal: -10
+  },
+  cabinetBasePlinth: {
+    height: 18,
+    backgroundColor: '#5C2607'
+  },
+
+  // --- SLOTS E OBJETOS 3D NAS PRATELEIRAS ---
+  pantrySlot3D: {
+    width: '31%',
     alignItems: 'center',
+    position: 'relative'
+  },
+  slotCountBadge: {
+    position: 'absolute',
+    top: -6,
+    right: 6,
+    zIndex: 20,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 5,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    elevation: 4
+  },
+  slotCountBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '900'
+  },
+  objFloorShadow: {
+    position: 'absolute',
+    bottom: 22,
+    width: 68,
+    height: 12,
+    borderRadius: 34,
+    backgroundColor: 'rgba(69, 26, 3, 0.25)',
+    zIndex: 1
+  },
+  obj3DStage: {
+    height: 98,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    zIndex: 3,
     marginBottom: 4
   },
-  packageTouchArea: {
-    width: '100%',
+  shelfNamePlate: {
+    backgroundColor: '#3E1C06',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#D97706',
+    zIndex: 10,
+    marginTop: 2
+  },
+  shelfNamePlateText: {
+    color: '#FEF3C7',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.3
+  },
+
+  // 1. PACOTE DE LEITE 3D
+  milkCap3D: {
+    width: 14,
+    height: 6,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    alignSelf: 'flex-start',
+    marginLeft: 12
+  },
+  milkGable3D: {
+    flexDirection: 'row',
+    height: 11
+  },
+  milkGableFront: {
+    width: 42,
+    height: 11,
+    backgroundColor: '#22C55E',
+    borderTopLeftRadius: 4,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderColor: '#15803D'
+  },
+  milkGableSide: {
+    width: 14,
+    height: 11,
+    backgroundColor: '#15803D',
+    borderTopRightRadius: 4
+  },
+  milkBox3D: {
+    flexDirection: 'row',
+    height: 68
+  },
+  milkFrontFace: {
+    width: 42,
+    height: 68,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#16A34A',
+    borderBottomLeftRadius: 4,
     alignItems: 'center',
-    position: 'relative',
-    paddingTop: 6
+    justifyContent: 'space-between',
+    paddingVertical: 6
   },
-  shelfQtyBadge: {
-    position: 'absolute',
-    top: 0,
-    right: 4,
-    zIndex: 10,
-    paddingHorizontal: 7,
+  milkBrandStripe: {
+    backgroundColor: '#16A34A',
+    width: '100%',
     paddingVertical: 2,
-    borderRadius: 8
+    alignItems: 'center'
   },
-  shelfQtyBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
-  shelfAlertDot: {
+  milkBrandText: {
+    color: '#FFFFFF',
+    fontSize: 8,
+    fontWeight: '900',
+    letterSpacing: 0.5
+  },
+  milkSplash: {
+    width: 24,
+    height: 14,
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7'
+  },
+  milkSideFace: {
+    width: 14,
+    height: 68,
+    backgroundColor: '#16A34A',
+    borderBottomRightRadius: 4,
+    borderTopRightRadius: 1
+  },
+
+  // 2. FRUTAS 3D
+  fruitsCluster3D: {
+    width: 78,
+    height: 76,
+    position: 'relative',
+    justifyContent: 'flex-end',
+    alignItems: 'center'
+  },
+  fruitSphere3D: {
     position: 'absolute',
-    top: 0,
-    left: 6,
-    zIndex: 10,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#EF4444',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(0,0,0,0.12)',
+    elevation: 3
+  },
+  fruitShine: {
+    width: 7,
+    height: 4,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.65)',
+    marginTop: 4,
+    marginLeft: 5
+  },
+  fruitBowl3D: {
+    width: 68,
+    height: 22,
+    backgroundColor: '#D97706',
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+    borderWidth: 1.5,
+    borderColor: '#92400E',
+    overflow: 'hidden'
+  },
+  fruitBowlRim: {
+    height: 5,
+    backgroundColor: '#F59E0B'
+  },
+
+  // 3. CUVETE DE TALHO 3D
+  meatTray3D: {
+    alignItems: 'center'
+  },
+  meatTrayOuter: {
+    width: 74,
+    height: 44,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#CBD5E1',
+    padding: 4,
+    position: 'relative',
+    overflow: 'hidden'
+  },
+  meatInner: {
+    flex: 1,
+    backgroundColor: '#F87171',
+    borderRadius: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 4
+  },
+  meatTextureLine: {
+    width: '80%',
+    height: 3,
+    backgroundColor: '#FECACA',
+    borderRadius: 2
+  },
+  meatSticker: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#DC2626',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center'
   },
-  pkgWrapper: {
-    height: 76,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginBottom: 6
+  meatWrapGlare: {
+    position: 'absolute',
+    top: 3,
+    left: 8,
+    right: 22,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.75)'
   },
-  pkgLiquidFill: {
+  meatTrayBottom3D: {
+    width: 64,
+    height: 6,
+    backgroundColor: '#94A3B8',
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 6
+  },
+
+  // 4. MERCEARIA (FRASCO DE VIDRO + SACO DE ARROZ 3D)
+  pantryDryRow3D: {
+    flexDirection: 'row',
+    alignItems: 'flex-end'
+  },
+  glassJar3D: {
+    alignItems: 'center',
+    marginRight: -10,
+    marginBottom: 4
+  },
+  glassJarLid: {
+    width: 26,
+    height: 7,
+    backgroundColor: '#92400E',
+    borderRadius: 3
+  },
+  glassJarGlass: {
+    width: 30,
+    height: 54,
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    justifyContent: 'flex-end',
+    overflow: 'hidden'
+  },
+  glassJarGrains: {
+    height: '72%',
+    backgroundColor: '#D97706'
+  },
+  glassJarGlare: {
+    position: 'absolute',
+    top: 6,
+    left: 4,
+    width: 3,
+    height: 36,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    borderRadius: 2
+  },
+  ricePack3D: {
+    flexDirection: 'row',
+    height: 60
+  },
+  ricePackFront: {
+    width: 40,
+    height: 60,
+    backgroundColor: '#FEFCE8',
+    borderWidth: 1.5,
+    borderColor: '#CA8A04',
+    borderTopLeftRadius: 6,
+    borderBottomLeftRadius: 5,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  riceLabel: {
+    backgroundColor: '#15803D',
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    borderRadius: 4,
+    alignItems: 'center'
+  },
+  riceLabelTitle: {
+    color: '#FFFFFF',
+    fontSize: 7.5,
+    fontWeight: '900'
+  },
+  riceGrainIcon: {
+    width: 10,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#FDE047',
+    marginTop: 2
+  },
+  ricePackSide: {
+    width: 11,
+    height: 60,
+    backgroundColor: '#EAB308',
+    borderTopRightRadius: 5,
+    borderBottomRightRadius: 5
+  },
+
+  // 5. GARRAFA DE BEBIDAS 3D
+  bottle3D: {
+    alignItems: 'center'
+  },
+  bottleCap3D: {
+    width: 14,
+    height: 7,
+    backgroundColor: '#DB2777',
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3
+  },
+  bottleNeck3D: {
+    width: 12,
+    height: 12,
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    borderLeftWidth: 1.5,
+    borderRightWidth: 1.5,
+    borderColor: '#F472B6'
+  },
+  bottleBody3D: {
+    width: 38,
+    height: 60,
+    backgroundColor: '#FDF2F8',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#EC4899',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden'
+  },
+  bottleLiquid3D: {
     position: 'absolute',
     bottom: 0,
     left: 0,
-    right: 0
+    right: 0,
+    height: '75%',
+    backgroundColor: '#FBCFE8'
   },
-  cartonCap: { width: 12, height: 5, borderTopLeftRadius: 2, borderTopRightRadius: 2, alignSelf: 'flex-end', marginRight: 10 },
-  cartonTopFold: { width: 44, height: 8, backgroundColor: '#FFFFFF', borderTopWidth: 2, borderLeftWidth: 2, borderRightWidth: 2, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  cartonBody: { width: 46, height: 56, backgroundColor: '#FFFFFF', borderWidth: 2, borderBottomLeftRadius: 6, borderBottomRightRadius: 6, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  pkgCodeText: { fontSize: 9, fontWeight: '800', color: '#64748B', marginTop: 2 },
-  jarLid: { width: 38, height: 8, borderRadius: 3, marginBottom: 1 },
-  jarBody: { width: 48, height: 58, backgroundColor: '#FFFFFF', borderWidth: 2, borderRadius: 12, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  sprayNozzle: { width: 22, height: 6, borderRadius: 3, marginLeft: 6 },
-  sprayNeck: { width: 14, height: 8 },
-  sprayBody: { width: 46, height: 54, backgroundColor: '#FFFFFF', borderWidth: 2, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  crateBody: { width: 58, height: 50, backgroundColor: '#FFFFFF', borderWidth: 2, borderRadius: 10, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  crateSlat: { position: 'absolute', bottom: 10, left: 0, right: 0, height: 4 },
-  trayBody: { width: 60, height: 42, backgroundColor: '#FFFFFF', borderWidth: 2, borderRadius: 12, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-
-  shelfItemName: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0F172A',
-    textAlign: 'center',
-    lineHeight: 15,
-    minHeight: 30
-  },
-  shelfItemDays: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#64748B',
-    marginTop: 1
-  },
-  shelfMiniControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 9,
+  bottleLabel3D: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
     borderWidth: 1,
-    marginTop: 5,
+    borderColor: '#F9A8D4'
+  },
+  bottleHighlight3D: {
+    position: 'absolute',
+    top: 8,
+    left: 5,
+    width: 4,
+    height: 40,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.75)'
+  },
+
+  // 6. PULVERIZADOR DE LIMPEZA 3D
+  spray3D: {
+    alignItems: 'center'
+  },
+  sprayHead3D: {
+    width: 28,
+    height: 10,
+    backgroundColor: '#0284C7',
+    borderRadius: 4,
+    marginLeft: 8,
+    justifyContent: 'center'
+  },
+  sprayTip3D: {
+    width: 6,
+    height: 6,
+    backgroundColor: '#38BDF8',
+    borderRadius: 2,
+    alignSelf: 'flex-end'
+  },
+  sprayNeck3D: {
+    width: 14,
+    height: 10,
+    backgroundColor: '#7DD3FC'
+  },
+  sprayBody3D: {
+    width: 42,
+    height: 58,
+    backgroundColor: '#E0F2FE',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomLeftRadius: 8,
+    borderBottomRightRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#0284C7',
+    justifyContent: 'center',
+    alignItems: 'center',
     overflow: 'hidden'
   },
-  shelfMiniBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 5
-  },
-  shelfMiniDivider: {
-    width: 1,
-    height: 14
-  },
-  shelfPlank: {
-    height: 12,
-    width: '100%',
-    marginTop: 4,
-    justifyContent: 'flex-end'
-  },
-  shelfPlankEdge: {
-    height: 4,
-    width: '100%'
+  sprayLiquid3D: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '70%',
+    backgroundColor: '#BAE6FD'
   },
 
-  // --- LISTA RÁPIDA ---
-  productCard: { borderRadius: 18, padding: 16, marginBottom: 12, borderWidth: 1, elevation: 1 },
+  hintFooter: { textAlign: 'center', fontSize: 11, color: '#64748B', marginTop: 16, fontWeight: '600' },
+
+  // --- POP-UP DE ECRÃ QUASE INTEIRO DA CATEGORIA ---
+  fullPopupOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'flex-end'
+  },
+  fullPopupSheet: {
+    height: '92%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    overflow: 'hidden'
+  },
+  fullPopupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 22,
+    borderBottomWidth: 1
+  },
+  fullPopupTitle: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: '#0F172A',
+    letterSpacing: -0.5
+  },
+  fullPopupCloseBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  popupProductCard: {
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    elevation: 1
+  },
+  popupProductTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  popupProductName: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 3
+  },
+  popupStockPill: {
+    backgroundColor: '#0F172A',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    alignItems: 'center'
+  },
+  popupStockNum: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900'
+  },
+  popupStockUnit: {
+    color: '#CBD5E1',
+    fontSize: 10,
+    fontWeight: '700'
+  },
+  popupActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14
+  },
+  consumeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10
+  },
+  consumeBtnText: {
+    color: '#DC2626',
+    fontSize: 12,
+    fontWeight: '800'
+  },
+  cartSendBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#EEF2FF',
+    borderColor: '#C7D2FE',
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    marginLeft: 'auto'
+  },
+  cartSendBtnText: {
+    color: '#4F46E5',
+    fontSize: 12,
+    fontWeight: '800'
+  },
+  trashMiniBtn: {
+    padding: 8,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0'
+  },
+
+  // --- OUTROS COMPONENTES ---
   productCardAlert: { borderColor: '#FCA5A5', backgroundColor: '#FFFBFB' },
-  productTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' },
   catBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   catBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
-  metaText: { fontSize: 11, color: '#64748B', fontWeight: '500' },
+  metaText: { fontSize: 12, color: '#64748B', fontWeight: '500' },
   productName: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
-  qtyControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  qtyBtn: { width: 32, height: 32, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  qtyBtnPlus: { backgroundColor: '#4F46E5' },
-  qtyDisplay: { alignItems: 'center', minWidth: 34 },
-  qtyNum: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-  qtyUnit: { fontSize: 10, color: '#64748B', fontWeight: '600' },
-  runwayContainer: { marginTop: 14, paddingTop: 12, borderTopWidth: 1 },
+  runwayContainer: { marginTop: 12, paddingTop: 10, borderTopWidth: 1 },
   runwayHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   runwayText: { fontSize: 12, color: '#475569', fontWeight: '600' },
   consumoRate: { fontSize: 11, color: '#94A3B8', fontWeight: '600' },
   progressTrack: { height: 7, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 4 },
-  hintFooter: { textAlign: 'center', fontSize: 11, color: '#94A3B8', marginTop: 14 },
-
-  // --- COMPRAS & OUTRAS ABAS ---
   addCompraBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#4F46E5', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
   addCompraBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   cartSummaryCard: { backgroundColor: '#4F46E5', borderRadius: 22, padding: 20, marginBottom: 22 },
@@ -1974,7 +2385,7 @@ const styles = StyleSheet.create({
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, padding: 15, borderRadius: 14, marginTop: 6 },
   logoutBtnText: { color: '#DC2626', fontWeight: '800', fontSize: 14 },
 
-  // --- NOVA BARRA DE NAVEGAÇÃO (IGUAL AO DESENHO) ---
+  // --- BARRA DE NAVEGAÇÃO ---
   tabBarOuter: {
     position: 'absolute',
     bottom: 16,
@@ -1999,43 +2410,13 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 }
   },
-  tabLeftZone: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  tabCenterZone: {
-    width: 82,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'visible'
-  },
-  tabRightZone: {
-    flex: 1.5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around'
-  },
-  sideTabBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    gap: 2
-  },
-  sideTabBtnActive: {
-    backgroundColor: '#EEF2FF'
-  },
-  sideTabLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#64748B'
-  },
-  sideTabLabelActive: {
-    color: '#4F46E5',
-    fontWeight: '800'
-  },
+  tabLeftZone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  tabCenterZone: { width: 82, alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
+  tabRightZone: { flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
+  sideTabBtn: { alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 12, gap: 2 },
+  sideTabBtnActive: { backgroundColor: '#EEF2FF' },
+  sideTabLabel: { fontSize: 10, fontWeight: '700', color: '#64748B' },
+  sideTabLabelActive: { color: '#4F46E5', fontWeight: '800' },
   centerPantryCircle: {
     width: 68,
     height: 68,
@@ -2052,68 +2433,19 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 }
   },
-  centerPantryCircleActive: {
-    backgroundColor: '#4338CA',
-    transform: [{ scale: 1.04 }]
-  },
-  pantryDoorsIcon: {
-    width: 30,
-    height: 24,
-    flexDirection: 'row',
-    borderWidth: 2.4,
-    borderColor: '#FFFFFF',
-    borderRadius: 3
-  },
-  pantryDoorLeft: {
-    flex: 1,
-    borderRightWidth: 1.2,
-    borderRightColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'flex-end',
-    paddingRight: 2
-  },
-  pantryDoorRight: {
-    flex: 1,
-    borderLeftWidth: 1.2,
-    borderLeftColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    paddingLeft: 2
-  },
-  pantryDoorHandle: {
-    width: 2,
-    height: 5,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 1
-  },
-  tabBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -8,
-    backgroundColor: '#EF4444',
-    minWidth: 15,
-    height: 15,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 3
-  },
+  centerPantryCircleActive: { backgroundColor: '#4338CA', transform: [{ scale: 1.04 }] },
+  pantryDoorsIcon: { width: 30, height: 24, flexDirection: 'row', borderWidth: 2.4, borderColor: '#FFFFFF', borderRadius: 3 },
+  pantryDoorLeft: { flex: 1, borderRightWidth: 1.2, borderRightColor: '#FFFFFF', justifyContent: 'center', alignItems: 'flex-end', paddingRight: 2 },
+  pantryDoorRight: { flex: 1, borderLeftWidth: 1.2, borderLeftColor: '#FFFFFF', justifyContent: 'center', alignItems: 'flex-start', paddingLeft: 2 },
+  pantryDoorHandle: { width: 2, height: 5, backgroundColor: '#FFFFFF', borderRadius: 1 },
+  tabBadge: { position: 'absolute', top: -4, right: -8, backgroundColor: '#EF4444', minWidth: 15, height: 15, borderRadius: 8, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3 },
   tabBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
 
-  // --- MODAIS ---
+  // --- MODAL DE COMPRAS ---
   modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', justifyContent: 'flex-end' },
   modalSheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: '88%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   modalTitle: { fontSize: 20, fontWeight: '800', color: '#0F172A' },
-  detailTitle: { fontSize: 22, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
-  detailMetricsBox: { flexDirection: 'row', borderRadius: 16, borderWidth: 1, padding: 14, marginVertical: 16 },
-  detailMetricCol: { flex: 1, alignItems: 'center' },
-  detailMetricLabel: { fontSize: 10, fontWeight: '700', color: '#64748B', letterSpacing: 0.5 },
-  detailMetricValue: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 4 },
-  detailDividerV: { width: 1 },
-  detailActionsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  detailActionBtn: { flex: 1, paddingVertical: 12, borderRadius: 12, borderWidth: 1, alignItems: 'center' },
-  removeModalBtn: { width: 52, borderRadius: 14, backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
   fieldLabel: { fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 6, marginTop: 6 },
   input: { color: '#0F172A', borderRadius: 12, padding: 13, marginBottom: 10, borderWidth: 1, fontSize: 14 },
   pillGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
