@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -12,7 +12,9 @@ import {
   Alert,
   Switch,
   ActivityIndicator,
-  Platform
+  Platform,
+  Animated,
+  Easing
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -109,6 +111,53 @@ export default function App() {
     }
   }, []);
 
+  // Animações da Tela Inicial (Welcome)
+  const floatAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const levitar = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatAnim, {
+          toValue: -10,
+          duration: 2200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: false
+        }),
+        Animated.timing(floatAnim, {
+          toValue: 0,
+          duration: 2200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: false
+        })
+      ])
+    );
+
+    const pulsar = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.07,
+          duration: 2600,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: false
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.96,
+          duration: 2600,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: false
+        })
+      ])
+    );
+
+    levitar.start();
+    pulsar.start();
+    return () => {
+      levitar.stop();
+      pulsar.stop();
+    };
+  }, [floatAnim, pulseAnim]);
+
   // Autenticação e Ligação API
   const [apiUrl, setApiUrl] = useState(obterUrlInicial);
   const [token, setToken] = useState(() => lerLocal('pm_token'));
@@ -117,8 +166,9 @@ export default function App() {
     return raw ? JSON.parse(raw) : null;
   });
 
-  // Estado do Ecrã de Login / Registo
-  const [modoRegisto, setModoRegisto] = useState(false);
+  // Navegação antes do Login ('welcome' | 'login' | 'registo')
+  const [authTela, setAuthTela] = useState('welcome');
+  const [termosModal, setTermosModal] = useState(null); // 'termos' | 'privacidade' | null
   const [authNome, setAuthNome] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -126,14 +176,15 @@ export default function App() {
   const [authCarregando, setAuthCarregando] = useState(false);
   const [mostrarConfigApi, setMostrarConfigApi] = useState(false);
 
-  // Navegação e Tema
+  // Navegação Principal e Tema
   const [abaAtiva, setAbaAtiva] = useState('despensa');
   const [temaId, setTemaId] = useState('bege');
   const tema = TEMAS_FUNDO[temaId];
 
-  // Estado da Despensa 3D e Pop-up de Categoria
+  // Estado da Despensa 3D, Pop-up de Categoria e Modal de Configurações
   const [pesquisa, setPesquisa] = useState('');
-  const [categoriaModal, setCategoriaModal] = useState(null); // string | null
+  const [categoriaModal, setCategoriaModal] = useState(null);
+  const [configModalVisivel, setConfigModalVisivel] = useState(false);
 
   // Dados Sincronizados com o Backend
   const [produtos, setProdutos] = useState([]);
@@ -141,7 +192,7 @@ export default function App() {
   const [historicoCompras, setHistoricoCompras] = useState([]);
   const [carregandoDados, setCarregandoDados] = useState(false);
 
-  // Configurações
+  // Configurações do Agregado
   const [nomeCasa, setNomeCasa] = useState('Despensa Principal');
   const [numPessoas, setNumPessoas] = useState(2);
   const [diasAlerta, setDiasAlerta] = useState(3);
@@ -232,7 +283,8 @@ export default function App() {
   // --- AUTENTICAÇÃO ---
   const submeterAuth = async () => {
     setAuthErro('');
-    if (!authEmail.trim() || !authPassword.trim() || (modoRegisto && !authNome.trim())) {
+    const isRegisto = authTela === 'registo';
+    if (!authEmail.trim() || !authPassword.trim() || (isRegisto && !authNome.trim())) {
       setAuthErro('Preenche todos os campos obrigatórios.');
       return;
     }
@@ -242,7 +294,7 @@ export default function App() {
     guardarLocal('pm_api_url', base);
 
     try {
-      if (modoRegisto) {
+      if (isRegisto) {
         const regRes = await fetch(`${base}/registo`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -292,6 +344,8 @@ export default function App() {
     setProdutos([]);
     setCarrinho([]);
     setHistoricoCompras([]);
+    setConfigModalVisivel(false);
+    setAuthTela('welcome');
   };
 
   // --- MOTOR PANTRYMATH (APENAS CONSUMO NA DESPENSA) ---
@@ -442,18 +496,231 @@ export default function App() {
     }
   };
 
-  // --- ECRÃ DE LOGIN / REGISTO ---
+  // =========================================================================
+  // 1. ECRÃS ANTES DO LOGIN (WELCOME SCREEN + LOGIN / SIGN UP)
+  // =========================================================================
   if (!token) {
+    // TELA INICIAL DE BOAS-VINDAS (ESTILO GEOGUESSR)
+    if (authTela === 'welcome') {
+      return (
+        <SafeAreaView style={styles.welcomeContainer}>
+          <StatusBar barStyle="light-content" backgroundColor="#0B1120" />
+
+          {/* Luzes de fundo atmosféricas */}
+          <Animated.View
+            style={[
+              styles.welcomeGlowTop,
+              { transform: [{ scale: pulseAnim }] }
+            ]}
+          />
+          <View style={styles.welcomeGlowBottom} />
+
+          <ScrollView
+            contentContainerStyle={styles.welcomeScroll}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* LOGÓTIPO ESTILIZADO NO TOPO */}
+            <View style={styles.welcomeLogoBlock}>
+              <View style={styles.welcomeLogoRow}>
+                <Text style={styles.welcomeLogoText}>PANTRY</Text>
+                <View style={styles.welcomeLogoPin}>
+                  <View style={styles.welcomePinDoors}>
+                    <View style={styles.welcomePinDoorHalf} />
+                    <View style={styles.welcomePinDoorHalf} />
+                  </View>
+                </View>
+                <Text style={styles.welcomeLogoText}>MATH</Text>
+              </View>
+              <Text style={styles.welcomeTagline}>Domina a tua despensa!</Text>
+            </View>
+
+            {/* ILUSTRAÇÃO 3D ANIMADA NO CENTRO */}
+            <Animated.View
+              style={[
+                styles.welcomeHeroStage,
+                { transform: [{ translateY: floatAnim }] }
+              ]}
+            >
+              {/* Aura luminosa atrás da prateleira */}
+              <Animated.View
+                style={[
+                  styles.welcomeHeroHalo,
+                  { transform: [{ scale: pulseAnim }] }
+                ]}
+              />
+
+              {/* Badges flutuantes */}
+              <View style={[styles.floatingChip, { top: 10, left: 10 }]}>
+                <Ionicons name="sparkles" size={13} color="#FACC15" />
+                <Text style={styles.floatingChipText}>Stock 3D</Text>
+              </View>
+
+              <View style={[styles.floatingChip, { bottom: 26, right: 6 }]}>
+                <Ionicons name="trending-down" size={13} color="#4ADE80" />
+                <Text style={styles.floatingChipText}>Zero Desperdício</Text>
+              </View>
+
+              {/* Mini-Prateleira 3D Flutuante */}
+              <View style={styles.heroMiniShelfCard}>
+                <View style={styles.heroShelfItemsRow}>
+                  {/* Pacote de Leite 3D */}
+                  <View style={{ alignItems: 'center' }}>
+                    <View style={styles.milkCap3D} />
+                    <View style={styles.milkGable3D}>
+                      <View style={styles.milkGableFront} />
+                      <View style={styles.milkGableSide} />
+                    </View>
+                    <View style={styles.milkBox3D}>
+                      <View style={styles.milkFrontFace}>
+                        <View style={styles.milkBrandStripe}>
+                          <Text style={styles.milkBrandText}>LEITE</Text>
+                        </View>
+                        <View style={styles.milkSplash} />
+                        <Ionicons name="water" size={16} color="#16A34A" />
+                      </View>
+                      <View style={styles.milkSideFace} />
+                    </View>
+                  </View>
+
+                  {/* Frutas 3D */}
+                  <View style={styles.fruitsCluster3D}>
+                    <View style={[styles.fruitSphere3D, { backgroundColor: '#FACC15', width: 28, height: 28, left: 10, bottom: 14 }]}>
+                      <View style={styles.fruitShine} />
+                    </View>
+                    <View style={[styles.fruitSphere3D, { backgroundColor: '#EF4444', width: 26, height: 26, right: 10, bottom: 14 }]}>
+                      <View style={styles.fruitShine} />
+                    </View>
+                    <View style={[styles.fruitSphere3D, { backgroundColor: '#FB923C', width: 25, height: 25, left: 24, bottom: 24 }]}>
+                      <View style={styles.fruitShine} />
+                    </View>
+                    <View style={[styles.fruitSphere3D, { backgroundColor: '#22C55E', width: 24, height: 24, left: 18, bottom: 10 }]}>
+                      <View style={styles.fruitShine} />
+                    </View>
+                    <View style={styles.fruitBowl3D}>
+                      <View style={styles.fruitBowlRim} />
+                    </View>
+                  </View>
+
+                  {/* Frasco 3D */}
+                  <View style={{ alignItems: 'center', marginBottom: 2 }}>
+                    <View style={[styles.glassJarLid, { width: 32, height: 8 }]} />
+                    <View style={[styles.glassJarGlass, { width: 38, height: 64 }]}>
+                      <View style={[styles.glassJarGrains, { backgroundColor: '#F59E0B' }]} />
+                      <View style={styles.glassJarGlare} />
+                    </View>
+                  </View>
+                </View>
+
+                {/* Tábua 3D flutuante */}
+                <View style={styles.heroWoodDeck} />
+                <View style={styles.heroWoodEdge} />
+              </View>
+            </Animated.View>
+
+            {/* BOTÕES DE ESCOLHA: LOG IN OU SIGN UP */}
+            <View style={styles.welcomeActionsBlock}>
+              <TouchableOpacity
+                activeOpacity={0.88}
+                style={styles.welcomePrimaryBtn}
+                onPress={() => {
+                  setAuthErro('');
+                  setAuthTela('login');
+                }}
+              >
+                <Ionicons name="log-in-outline" size={21} color="#0F172A" />
+                <Text style={styles.welcomePrimaryBtnText}>Iniciar Sessão (Log In)</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.88}
+                style={styles.welcomeSecondaryBtn}
+                onPress={() => {
+                  setAuthErro('');
+                  setAuthTela('registo');
+                }}
+              >
+                <Ionicons name="person-add-outline" size={20} color="#FFFFFF" />
+                <Text style={styles.welcomeSecondaryBtnText}>Criar Conta (Sign Up)</Text>
+              </TouchableOpacity>
+
+              {/* TERMOS DE SERVIÇO E POLÍTICA DE PRIVACIDADE */}
+              <View style={styles.welcomeTermsBox}>
+                <Text style={styles.welcomeTermsText}>
+                  Ao continuar, concordas com os nossos{' '}
+                  <Text
+                    style={styles.welcomeTermsLink}
+                    onPress={() => setTermosModal('termos')}
+                  >
+                    Termos de Serviço
+                  </Text>{' '}
+                  e{' '}
+                  <Text
+                    style={styles.welcomeTermsLink}
+                    onPress={() => setTermosModal('privacidade')}
+                  >
+                    Política de Privacidade
+                  </Text>
+                </Text>
+              </View>
+            </View>
+          </ScrollView>
+
+          {/* MODAL DE TERMOS DE SERVIÇO / PRIVACIDADE */}
+          <Modal visible={Boolean(termosModal)} animationType="fade" transparent>
+            <View style={styles.modalOverlay}>
+              <View style={[styles.modalSheet, { backgroundColor: '#FFFFFF' }]}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>
+                    {termosModal === 'termos' ? 'Termos de Serviço' : 'Política de Privacidade'}
+                  </Text>
+                  <TouchableOpacity onPress={() => setTermosModal(null)}>
+                    <Ionicons name="close-circle" size={26} color="#94A3B8" />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView showsVerticalScrollIndicator={false}>
+                  <Text style={styles.termsBodyText}>
+                    {termosModal === 'termos'
+                      ? 'O PantryMath Pro destina-se à gestão pessoal e doméstica de inventário alimentar, controlo de prazos de validade e planeamento de compras. Os cálculos de autonomia são estimativas baseadas no histórico de consumo registado pelo utilizador.'
+                      : 'Os teus dados de conta, lista de compras e inventário da despensa são armazenados de forma segura e associados exclusivamente à tua conta autenticada. Não partilhamos nem vendemos dados pessoais a terceiros.'}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.submitBtn}
+                    onPress={() => setTermosModal(null)}
+                  >
+                    <Text style={styles.submitBtnText}>Compreendi</Text>
+                  </TouchableOpacity>
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+        </SafeAreaView>
+      );
+    }
+
+    // FORMULÁRIO DE LOGIN OU REGISTO (APÓS ESCOLHER NA TELA INICIAL)
+    const isRegisto = authTela === 'registo';
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: tema.bg, justifyContent: 'center', padding: 24 }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={tema.bg} />
-        <View style={[styles.authCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: '#0B1120', justifyContent: 'center', padding: 24 }]}>
+        <StatusBar barStyle="light-content" backgroundColor="#0B1120" />
+        <View style={[styles.authCard, { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}>
+          {/* Botão para voltar à tela inicial */}
+          <TouchableOpacity
+            style={styles.backToWelcomeBtn}
+            onPress={() => {
+              setAuthErro('');
+              setAuthTela('welcome');
+            }}
+          >
+            <Ionicons name="arrow-back" size={18} color="#4F46E5" />
+            <Text style={styles.backToWelcomeText}>Voltar</Text>
+          </TouchableOpacity>
+
           <Text style={styles.brandTag}>PANTRYMATH PRO</Text>
-          <Text style={styles.pageTitle}>{modoRegisto ? 'Criar Conta' : 'Bem-vindo de volta'}</Text>
+          <Text style={styles.pageTitle}>{isRegisto ? 'Criar Conta' : 'Iniciar Sessão'}</Text>
           <Text style={styles.pageSubtitle}>
-            {modoRegisto
+            {isRegisto
               ? 'Cria a tua conta para sincronizar a despensa'
-              : 'Inicia sessão para abrir a tua despensa'}
+              : 'Insere os teus dados para abrir a despensa'}
           </Text>
 
           {authErro ? (
@@ -463,11 +730,11 @@ export default function App() {
             </View>
           ) : null}
 
-          {modoRegisto && (
+          {isRegisto && (
             <>
               <Text style={styles.fieldLabel}>Nome</Text>
               <TextInput
-                style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border }]}
+                style={[styles.input, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}
                 placeholder="Ex: Pedro"
                 placeholderTextColor="#94A3B8"
                 value={authNome}
@@ -478,7 +745,7 @@ export default function App() {
 
           <Text style={styles.fieldLabel}>Email</Text>
           <TextInput
-            style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border }]}
+            style={[styles.input, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}
             placeholder="email@exemplo.com"
             placeholderTextColor="#94A3B8"
             autoCapitalize="none"
@@ -489,7 +756,7 @@ export default function App() {
 
           <Text style={styles.fieldLabel}>Palavra-passe</Text>
           <TextInput
-            style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border }]}
+            style={[styles.input, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}
             placeholder="Mínimo 6 caracteres"
             placeholderTextColor="#94A3B8"
             secureTextEntry
@@ -505,19 +772,19 @@ export default function App() {
             {authCarregando ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.submitBtnText}>{modoRegisto ? 'Registar e Entrar' : 'Entrar'}</Text>
+              <Text style={styles.submitBtnText}>{isRegisto ? 'Registar e Entrar' : 'Entrar'}</Text>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity
             style={{ alignItems: 'center', marginTop: 12 }}
             onPress={() => {
-              setModoRegisto(!modoRegisto);
+              setAuthTela(isRegisto ? 'login' : 'registo');
               setAuthErro('');
             }}
           >
             <Text style={{ color: '#4F46E5', fontWeight: '700', fontSize: 13 }}>
-              {modoRegisto ? 'Já tens conta? Inicia sessão' : 'Ainda não tens conta? Cria uma aqui'}
+              {isRegisto ? 'Já tens conta? Inicia sessão' : 'Ainda não tens conta? Cria uma aqui'}
             </Text>
           </TouchableOpacity>
 
@@ -533,7 +800,7 @@ export default function App() {
           {mostrarConfigApi && (
             <View style={{ marginTop: 10 }}>
               <TextInput
-                style={[styles.input, { backgroundColor: tema.bg, borderColor: tema.border, fontSize: 12 }]}
+                style={[styles.input, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0', fontSize: 12 }]}
                 value={apiUrl}
                 onChangeText={setApiUrl}
                 autoCapitalize="none"
@@ -546,7 +813,9 @@ export default function App() {
     );
   }
 
-  // Métricas Globais
+  // =========================================================================
+  // 2. MÉTRICAS GLOBAIS DA APLICAÇÃO AUTENTICADA
+  // =========================================================================
   const criticos = produtos.filter(
     (p) => calcularDias(p.quantidade, p.consumoDiario, p.diasParaEsgotar) <= diasAlerta
   );
@@ -577,7 +846,6 @@ export default function App() {
         onPress={() => setCategoriaModal(categoria)}
         style={[styles.pantrySlot3D, vazio && { opacity: 0.62 }]}
       >
-        {/* Contador de produtos naquela categoria */}
         <View
           style={[
             styles.slotCountBadge,
@@ -587,20 +855,16 @@ export default function App() {
           <Text style={styles.slotCountBadgeText}>{totalItens}</Text>
         </View>
 
-        {/* Sombra projetada na tábua de madeira */}
         <View style={styles.objFloorShadow} />
 
-        {/* 1. LACTICÍNIOS -> PACOTE DE LEITE 3D (estilo Gresso/UHT da imagem) */}
+        {/* 1. LACTICÍNIOS -> PACOTE DE LEITE 3D */}
         {categoria === 'Lacticínios' && (
           <View style={styles.obj3DStage}>
-            {/* Tampa 3D */}
             <View style={styles.milkCap3D} />
-            {/* Topo inclinado 3D */}
             <View style={styles.milkGable3D}>
               <View style={styles.milkGableFront} />
               <View style={styles.milkGableSide} />
             </View>
-            {/* Corpo 3D com face frontal + face lateral direita em sombra */}
             <View style={styles.milkBox3D}>
               <View style={styles.milkFrontFace}>
                 <View style={styles.milkBrandStripe}>
@@ -614,11 +878,10 @@ export default function App() {
           </View>
         )}
 
-        {/* 2. FRESCOS -> CESTO / MONTE DE FRUTAS E LEGUMES 3D */}
+        {/* 2. FRESCOS -> CESTO DE FRUTAS 3D */}
         {categoria === 'Frescos' && (
           <View style={styles.obj3DStage}>
             <View style={styles.fruitsCluster3D}>
-              {/* Frutas em camadas 3D */}
               <View style={[styles.fruitSphere3D, { backgroundColor: '#FACC15', width: 28, height: 28, left: 10, bottom: 14 }]}>
                 <View style={styles.fruitShine} />
               </View>
@@ -631,7 +894,6 @@ export default function App() {
               <View style={[styles.fruitSphere3D, { backgroundColor: '#22C55E', width: 24, height: 24, left: 18, bottom: 10 }]}>
                 <View style={styles.fruitShine} />
               </View>
-              {/* Taça / Cesto 3D na base */}
               <View style={styles.fruitBowl3D}>
                 <View style={styles.fruitBowlRim} />
               </View>
@@ -639,35 +901,29 @@ export default function App() {
           </View>
         )}
 
-        {/* 3. TALHO -> CUVETE / BANDEJA DE CARNE 3D */}
+        {/* 3. TALHO -> CUVETE DE CARNE 3D */}
         {categoria === 'Talho' && (
           <View style={styles.obj3DStage}>
             <View style={styles.meatTray3D}>
-              {/* Borda da cuvete */}
               <View style={styles.meatTrayOuter}>
-                {/* Interior com carne */}
                 <View style={styles.meatInner}>
                   <View style={styles.meatTextureLine} />
                   <View style={styles.meatTextureLine} />
-                  {/* Etiqueta vermelha redonda igual à imagem */}
                   <View style={styles.meatSticker}>
                     <Ionicons name="restaurant" size={11} color="#FFFFFF" />
                   </View>
                 </View>
-                {/* Reflexo da película plástica */}
                 <View style={styles.meatWrapGlare} />
               </View>
-              {/* Base 3D da bandeja */}
               <View style={styles.meatTrayBottom3D} />
             </View>
           </View>
         )}
 
-        {/* 4. MERCEARIA -> SACO DE ARROZ + FRASCO DE VIDRO 3D (como na imagem) */}
+        {/* 4. MERCEARIA -> FRASCO DE VIDRO + SACO DE ARROZ 3D */}
         {categoria === 'Mercearia' && (
           <View style={styles.obj3DStage}>
             <View style={styles.pantryDryRow3D}>
-              {/* Frasco de vidro traseiro com tampa */}
               <View style={styles.glassJar3D}>
                 <View style={styles.glassJarLid} />
                 <View style={styles.glassJarGlass}>
@@ -676,7 +932,6 @@ export default function App() {
                 </View>
               </View>
 
-              {/* Pacote de Arroz 3D à frente */}
               <View style={styles.ricePack3D}>
                 <View style={styles.ricePackFront}>
                   <View style={styles.riceLabel}>
@@ -690,7 +945,7 @@ export default function App() {
           </View>
         )}
 
-        {/* 5. BEBIDAS -> GARRAFA 3D COM LÍQUIDO E RÓTULO */}
+        {/* 5. BEBIDAS -> GARRAFA 3D */}
         {categoria === 'Bebidas' && (
           <View style={styles.obj3DStage}>
             <View style={styles.bottle3D}>
@@ -724,7 +979,6 @@ export default function App() {
           </View>
         )}
 
-        {/* Placa de etiqueta na frente da prateleira */}
         <View style={styles.shelfNamePlate}>
           <Text style={styles.shelfNamePlateText} numberOfLines={1}>
             {categoria}
@@ -734,7 +988,7 @@ export default function App() {
     );
   };
 
-  // --- ABA 1: DESPENSA 3D ---
+  // --- ABA 1: DESPENSA 3D (COM RELOAD + RODA DENTADA NO CANTO SUPERIOR DIREITO) ---
   const renderDespensa = () => {
     const resultadosPesquisa = pesquisa.trim()
       ? produtos.filter((p) => p.nome.toLowerCase().includes(pesquisa.toLowerCase()))
@@ -747,15 +1001,25 @@ export default function App() {
             <Text style={styles.brandTag}>PANTRYMATH PRO • ARMÁRIO 3D</Text>
             <Text style={styles.pageTitle}>{nomeCasa}</Text>
           </View>
-          <TouchableOpacity
-            style={[styles.sortPill, { backgroundColor: tema.card, borderColor: tema.border }]}
-            onPress={sincronizarTudo}
-          >
-            <Ionicons name="refresh" size={15} color="#4F46E5" />
-          </TouchableOpacity>
+
+          {/* BOTÕES NO CANTO SUPERIOR DIREITO: RELOAD + RODA DENTADA DE CONFIGURAÇÕES */}
+          <View style={styles.topRightActions}>
+            <TouchableOpacity
+              style={[styles.iconHeaderBtn, { backgroundColor: tema.card, borderColor: tema.border }]}
+              onPress={sincronizarTudo}
+            >
+              <Ionicons name="refresh" size={18} color="#4F46E5" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.iconHeaderBtn, { backgroundColor: tema.card, borderColor: tema.border }]}
+              onPress={() => setConfigModalVisivel(true)}
+            >
+              <Ionicons name="settings-outline" size={19} color="#0F172A" />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* KPIs compactos */}
         <View style={styles.kpiRow}>
           <View style={[styles.kpiCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
             <Text style={styles.kpiLabel}>PRODUTOS</Text>
@@ -779,7 +1043,6 @@ export default function App() {
           </View>
         </View>
 
-        {/* Pesquisa rápida */}
         <View style={[styles.searchBox, { backgroundColor: tema.card, borderColor: tema.border }]}>
           <Ionicons name="search" size={18} color="#94A3B8" />
           <TextInput
@@ -796,7 +1059,6 @@ export default function App() {
           )}
         </View>
 
-        {/* Resultados instantâneos se o utilizador estiver a pesquisar */}
         {pesquisa.trim().length > 0 && (
           <View style={[styles.searchResultsCard, { backgroundColor: tema.card, borderColor: tema.border }]}>
             <Text style={styles.searchResultsHeader}>
@@ -827,19 +1089,16 @@ export default function App() {
         {carregandoDados ? (
           <ActivityIndicator size="large" color="#4F46E5" style={{ marginVertical: 40 }} />
         ) : (
-          /* --- ARMÁRIO DE DESPENSA 3D EM MADEIRA --- */
           <View style={styles.cabinet3DOuter}>
-            {/* Sanca / Topo de Madeira 3D */}
             <View style={styles.cabinetTopCrown}>
               <View style={styles.cabinetTopHighlight} />
             </View>
 
-            {/* Interior do Armário com Paredes Laterais 3D */}
             <View style={styles.cabinetInterior}>
               <View style={styles.cabinetSideWallLeft} />
               <View style={styles.cabinetSideWallRight} />
 
-              {/* PRATELEIRA 1 (SUPERIOR): LACTICÍNIOS, FRESCOS, TALHO */}
+              {/* PRATELEIRA SUPERIOR */}
               <View style={styles.shelfBay3D}>
                 <View style={styles.shelfBayBackShadow} />
                 <View style={styles.shelfBayObjectsRow}>
@@ -847,13 +1106,11 @@ export default function App() {
                   {renderObjeto3DCategoria('Frescos')}
                   {renderObjeto3DCategoria('Talho')}
                 </View>
-                {/* Plano horizontal 3D da madeira onde os objetos assentam */}
                 <View style={styles.woodShelfDeck3D} />
-                {/* Espessura frontal da tábua de madeira */}
                 <View style={styles.woodShelfFrontEdge3D} />
               </View>
 
-              {/* PRATELEIRA 2 (INFERIOR): MERCEARIA, BEBIDAS, LIMPEZA */}
+              {/* PRATELEIRA INFERIOR */}
               <View style={styles.shelfBay3D}>
                 <View style={styles.shelfBayBackShadow} />
                 <View style={styles.shelfBayObjectsRow}>
@@ -861,14 +1118,11 @@ export default function App() {
                   {renderObjeto3DCategoria('Bebidas')}
                   {renderObjeto3DCategoria('Limpeza')}
                 </View>
-                {/* Plano horizontal 3D da madeira */}
                 <View style={styles.woodShelfDeck3D} />
-                {/* Espessura frontal da tábua de madeira */}
                 <View style={styles.woodShelfFrontEdge3D} />
               </View>
             </View>
 
-            {/* Rodapé do Armário */}
             <View style={styles.cabinetBasePlinth} />
           </View>
         )}
@@ -880,18 +1134,26 @@ export default function App() {
     );
   };
 
-  // --- ABA 2: COMPRAS (ÚNICO LOCAL ONDE SE ADICIONAM PRODUTOS) ---
+  // --- ABA 2: COMPRAS ---
   const renderCompras = () => (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
       <View style={styles.headerRow}>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={styles.brandTag}>GESTÃO DE COMPRAS</Text>
           <Text style={styles.pageTitle}>Nova Compra</Text>
         </View>
-        <TouchableOpacity style={styles.addCompraBtn} onPress={() => setModalVisivel(true)}>
-          <Ionicons name="add-circle" size={18} color="#FFFFFF" />
-          <Text style={styles.addCompraBtnText}>Adicionar</Text>
-        </TouchableOpacity>
+        <View style={styles.topRightActions}>
+          <TouchableOpacity style={styles.addCompraBtn} onPress={() => setModalVisivel(true)}>
+            <Ionicons name="add-circle" size={18} color="#FFFFFF" />
+            <Text style={styles.addCompraBtnText}>Adicionar</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.iconHeaderBtn, { backgroundColor: tema.card, borderColor: tema.border }]}
+            onPress={() => setConfigModalVisivel(true)}
+          >
+            <Ionicons name="settings-outline" size={19} color="#0F172A" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.cartSummaryCard}>
@@ -1057,9 +1319,21 @@ export default function App() {
 
     return (
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <Text style={styles.brandTag}>ANÁLISE DE CONSUMO</Text>
-        <Text style={styles.pageTitle}>Estatísticas</Text>
-        <Text style={styles.pageSubtitle}>Métricas financeiras e eficiência do agregado</Text>
+        <View style={styles.headerRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.brandTag}>ANÁLISE DE CONSUMO</Text>
+            <Text style={styles.pageTitle}>Estatísticas</Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.iconHeaderBtn, { backgroundColor: tema.card, borderColor: tema.border }]}
+            onPress={() => setConfigModalVisivel(true)}
+          >
+            <Ionicons name="settings-outline" size={19} color="#0F172A" />
+          </TouchableOpacity>
+        </View>
+        <Text style={[styles.pageSubtitle, { marginTop: -10 }]}>
+          Métricas financeiras e eficiência do agregado
+        </Text>
 
         <View style={styles.heroStatsCard}>
           <Text style={styles.heroStatsLabel}>VALOR ATUAL EM DESPENSA</Text>
@@ -1111,147 +1385,6 @@ export default function App() {
     );
   };
 
-  // --- ABA 4: CONFIGURAÇÕES ---
-  const renderConfiguracoes = () => (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <Text style={styles.brandTag}>SISTEMA & CONTA</Text>
-      <Text style={styles.pageTitle}>Configurações</Text>
-      <Text style={styles.pageSubtitle}>Sessão ativa: {utilizador?.email}</Text>
-
-      <Text style={styles.sectionTitle}>Aparência & Cor de Fundo</Text>
-      <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
-        <Text style={styles.settingLabel}>Tema de Fundo da Aplicação</Text>
-        <View style={styles.themeGrid}>
-          {Object.values(TEMAS_FUNDO).map((t) => {
-            const ativo = temaId === t.id;
-            return (
-              <TouchableOpacity
-                key={t.id}
-                style={[
-                  styles.themeCard,
-                  { backgroundColor: t.bg, borderColor: ativo ? '#4F46E5' : t.border },
-                  ativo && { borderWidth: 2 }
-                ]}
-                onPress={() => setTemaId(t.id)}
-              >
-                <View style={[styles.themeDot, { backgroundColor: ativo ? '#4F46E5' : t.border }]} />
-                <Text style={[styles.themeName, ativo && { color: '#4F46E5', fontWeight: '800' }]}>
-                  {t.nome}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-
-      <Text style={styles.sectionTitle}>Agregado & Servidor</Text>
-      <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
-        <View style={styles.settingItem}>
-          <Text style={styles.settingLabel}>Nome do Espaço</Text>
-          <TextInput
-            style={[styles.inlineInput, { backgroundColor: tema.bg, borderColor: tema.border }]}
-            value={nomeCasa}
-            onChangeText={setNomeCasa}
-          />
-        </View>
-        <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
-        <View style={styles.settingItem}>
-          <Text style={styles.settingLabel}>Endereço do Servidor API</Text>
-          <TextInput
-            style={[styles.inlineInput, { backgroundColor: tema.bg, borderColor: tema.border }]}
-            value={apiUrl}
-            onChangeText={(v) => {
-              setApiUrl(v);
-              guardarLocal('pm_api_url', v);
-            }}
-            autoCapitalize="none"
-          />
-        </View>
-        <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
-        <View style={styles.settingItemRow}>
-          <View>
-            <Text style={styles.settingLabel}>Número de Pessoas</Text>
-            <Text style={styles.settingDesc}>Cálculo de custo per capita</Text>
-          </View>
-          <View style={styles.stepper}>
-            <TouchableOpacity
-              style={styles.stepperBtn}
-              onPress={() => setNumPessoas(Math.max(1, numPessoas - 1))}
-            >
-              <Text style={styles.stepperBtnText}>−</Text>
-            </TouchableOpacity>
-            <Text style={styles.stepperVal}>{numPessoas}</Text>
-            <TouchableOpacity
-              style={styles.stepperBtn}
-              onPress={() => setNumPessoas(numPessoas + 1)}
-            >
-              <Text style={styles.stepperBtnText}>+</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-
-      <Text style={styles.sectionTitle}>Motor de Alertas</Text>
-      <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
-        <View style={styles.settingItem}>
-          <Text style={styles.settingLabel}>Antecedência de Alerta de Rutura</Text>
-          <View style={styles.segmentedRow}>
-            {[2, 3, 5, 7].map((d) => (
-              <TouchableOpacity
-                key={d}
-                style={[
-                  styles.segmentBtn,
-                  { backgroundColor: tema.accentBg },
-                  diasAlerta === d && styles.segmentBtnActive
-                ]}
-                onPress={() => setDiasAlerta(d)}
-              >
-                <Text style={[styles.segmentText, diasAlerta === d && styles.segmentTextActive]}>
-                  {d} dias
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
-
-        <View style={styles.settingItemRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.settingLabel}>Alertas de Rutura</Text>
-            <Text style={styles.settingDesc}>Destacar itens abaixo do limite</Text>
-          </View>
-          <Switch
-            value={alertaRutura}
-            onValueChange={setAlertaRutura}
-            trackColor={{ false: '#CBD5E1', true: '#4F46E5' }}
-            thumbColor="#FFFFFF"
-          />
-        </View>
-
-        <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
-
-        <View style={styles.settingItemRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.settingLabel}>Alertas de Validade</Text>
-            <Text style={styles.settingDesc}>Avisar 48h antes de expirar</Text>
-          </View>
-          <Switch
-            value={alertaValidade}
-            onValueChange={setAlertaValidade}
-            trackColor={{ false: '#CBD5E1', true: '#4F46E5' }}
-            thumbColor="#FFFFFF"
-          />
-        </View>
-      </View>
-
-      <TouchableOpacity style={styles.logoutBtn} onPress={terminarSessao}>
-        <Ionicons name="log-out-outline" size={18} color="#DC2626" />
-        <Text style={styles.logoutBtnText}>Terminar Sessão ({utilizador?.nome})</Text>
-      </TouchableOpacity>
-    </ScrollView>
-  );
-
   // Produtos da categoria aberta no Pop-up de ecrã quase inteiro
   const itensDaCategoriaAberta = categoriaModal
     ? produtos
@@ -1278,13 +1411,13 @@ export default function App() {
         {abaAtiva === 'despensa' && renderDespensa()}
         {abaAtiva === 'compras' && renderCompras()}
         {abaAtiva === 'estatisticas' && renderEstatisticas()}
-        {abaAtiva === 'config' && renderConfiguracoes()}
       </View>
 
-      {/* --- BARRA DE NAVEGAÇÃO INFERIOR --- */}
+      {/* --- BARRA DE NAVEGAÇÃO INFERIOR SIMÉTRICA (COMPRAS | DESPENSA | GRÁFICOS) --- */}
       <View style={styles.tabBarOuter}>
         <View style={[styles.tabBar, { backgroundColor: tema.card }]}>
-          <View style={styles.tabLeftZone}>
+          {/* ESQUERDA: COMPRAS */}
+          <View style={styles.tabSideZone}>
             <TouchableOpacity
               activeOpacity={0.75}
               style={[styles.sideTabBtn, abaAtiva === 'compras' && styles.sideTabBtnActive]}
@@ -1308,6 +1441,7 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
+          {/* CENTRO: DESPENSA */}
           <View style={styles.tabCenterZone}>
             <TouchableOpacity
               activeOpacity={0.85}
@@ -1328,7 +1462,8 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.tabRightZone}>
+          {/* DIREITA: GRÁFICOS */}
+          <View style={styles.tabSideZone}>
             <TouchableOpacity
               activeOpacity={0.75}
               style={[styles.sideTabBtn, abaAtiva === 'estatisticas' && styles.sideTabBtnActive]}
@@ -1343,33 +1478,176 @@ export default function App() {
                 Gráficos
               </Text>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={[styles.sideTabBtn, abaAtiva === 'config' && styles.sideTabBtnActive]}
-              onPress={() => setAbaAtiva('config')}
-            >
-              <Ionicons
-                name={abaAtiva === 'config' ? 'options' : 'options-outline'}
-                size={21}
-                color={abaAtiva === 'config' ? '#4F46E5' : '#475569'}
-              />
-              <Text style={[styles.sideTabLabel, abaAtiva === 'config' && styles.sideTabLabelActive]}>
-                Config.
-              </Text>
-            </TouchableOpacity>
           </View>
         </View>
       </View>
 
-      {/* --- POP-UP DE ECRÃ QUASE INTEIRO AO CLICAR NUM TIPO DE PRODUTO DA DESPENSA --- */}
+      {/* --- POP-UP DE CONFIGURAÇÕES (ABERTO PELA RODA DENTADA NO CANTO SUPERIOR DIREITO) --- */}
+      <Modal visible={configModalVisivel} animationType="slide" transparent>
+        <View style={styles.fullPopupOverlay}>
+          <View style={[styles.fullPopupSheet, { backgroundColor: tema.bg }]}>
+            <View style={[styles.fullPopupHeader, { backgroundColor: tema.card, borderBottomColor: tema.border }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.brandTag}>SISTEMA & CONTA</Text>
+                <Text style={styles.fullPopupTitle}>Configurações</Text>
+                <Text style={styles.metaText}>Sessão ativa: {utilizador?.email}</Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.fullPopupCloseBtn}
+                onPress={() => setConfigModalVisivel(false)}
+              >
+                <Ionicons name="close" size={24} color="#0F172A" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+            >
+              <Text style={styles.sectionTitle}>Aparência & Cor de Fundo</Text>
+              <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
+                <Text style={styles.settingLabel}>Tema de Fundo da Aplicação</Text>
+                <View style={styles.themeGrid}>
+                  {Object.values(TEMAS_FUNDO).map((t) => {
+                    const ativo = temaId === t.id;
+                    return (
+                      <TouchableOpacity
+                        key={t.id}
+                        style={[
+                          styles.themeCard,
+                          { backgroundColor: t.bg, borderColor: ativo ? '#4F46E5' : t.border },
+                          ativo && { borderWidth: 2 }
+                        ]}
+                        onPress={() => setTemaId(t.id)}
+                      >
+                        <View style={[styles.themeDot, { backgroundColor: ativo ? '#4F46E5' : t.border }]} />
+                        <Text style={[styles.themeName, ativo && { color: '#4F46E5', fontWeight: '800' }]}>
+                          {t.nome}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <Text style={styles.sectionTitle}>Agregado & Servidor</Text>
+              <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
+                <View style={styles.settingItem}>
+                  <Text style={styles.settingLabel}>Nome do Espaço</Text>
+                  <TextInput
+                    style={[styles.inlineInput, { backgroundColor: tema.bg, borderColor: tema.border }]}
+                    value={nomeCasa}
+                    onChangeText={setNomeCasa}
+                  />
+                </View>
+                <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
+                <View style={styles.settingItem}>
+                  <Text style={styles.settingLabel}>Endereço do Servidor API</Text>
+                  <TextInput
+                    style={[styles.inlineInput, { backgroundColor: tema.bg, borderColor: tema.border }]}
+                    value={apiUrl}
+                    onChangeText={(v) => {
+                      setApiUrl(v);
+                      guardarLocal('pm_api_url', v);
+                    }}
+                    autoCapitalize="none"
+                  />
+                </View>
+                <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
+                <View style={styles.settingItemRow}>
+                  <View>
+                    <Text style={styles.settingLabel}>Número de Pessoas</Text>
+                    <Text style={styles.settingDesc}>Cálculo de custo per capita</Text>
+                  </View>
+                  <View style={styles.stepper}>
+                    <TouchableOpacity
+                      style={styles.stepperBtn}
+                      onPress={() => setNumPessoas(Math.max(1, numPessoas - 1))}
+                    >
+                      <Text style={styles.stepperBtnText}>−</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.stepperVal}>{numPessoas}</Text>
+                    <TouchableOpacity
+                      style={styles.stepperBtn}
+                      onPress={() => setNumPessoas(numPessoas + 1)}
+                    >
+                      <Text style={styles.stepperBtnText}>+</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+
+              <Text style={styles.sectionTitle}>Motor de Alertas</Text>
+              <View style={[styles.settingsGroup, { backgroundColor: tema.card, borderColor: tema.border }]}>
+                <View style={styles.settingItem}>
+                  <Text style={styles.settingLabel}>Antecedência de Alerta de Rutura</Text>
+                  <View style={styles.segmentedRow}>
+                    {[2, 3, 5, 7].map((d) => (
+                      <TouchableOpacity
+                        key={d}
+                        style={[
+                          styles.segmentBtn,
+                          { backgroundColor: tema.accentBg },
+                          diasAlerta === d && styles.segmentBtnActive
+                        ]}
+                        onPress={() => setDiasAlerta(d)}
+                      >
+                        <Text style={[styles.segmentText, diasAlerta === d && styles.segmentTextActive]}>
+                          {d} dias
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
+
+                <View style={styles.settingItemRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.settingLabel}>Alertas de Rutura</Text>
+                    <Text style={styles.settingDesc}>Destacar itens abaixo do limite</Text>
+                  </View>
+                  <Switch
+                    value={alertaRutura}
+                    onValueChange={setAlertaRutura}
+                    trackColor={{ false: '#CBD5E1', true: '#4F46E5' }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+
+                <View style={[styles.settingDivider, { backgroundColor: tema.accentBg }]} />
+
+                <View style={styles.settingItemRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.settingLabel}>Alertas de Validade</Text>
+                    <Text style={styles.settingDesc}>Avisar 48h antes de expirar</Text>
+                  </View>
+                  <Switch
+                    value={alertaValidade}
+                    onValueChange={setAlertaValidade}
+                    trackColor={{ false: '#CBD5E1', true: '#4F46E5' }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+              </View>
+
+              <TouchableOpacity style={styles.logoutBtn} onPress={terminarSessao}>
+                <Ionicons name="log-out-outline" size={18} color="#DC2626" />
+                <Text style={styles.logoutBtnText}>Terminar Sessão ({utilizador?.nome})</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* --- POP-UP DE ECRÃ QUASE INTEIRO DA CATEGORIA DA DESPENSA --- */}
       <Modal visible={Boolean(categoriaModal)} animationType="slide" transparent>
         <View style={styles.fullPopupOverlay}>
           {categoriaModal && (() => {
             const corCat = CORES_CATEGORIA[categoriaModal] || '#4F46E5';
             return (
               <View style={[styles.fullPopupSheet, { backgroundColor: tema.bg }]}>
-                {/* Cabeçalho do Pop-up */}
                 <View style={[styles.fullPopupHeader, { backgroundColor: tema.card, borderBottomColor: tema.border }]}>
                   <View style={{ flex: 1 }}>
                     <View style={[styles.catBadge, { backgroundColor: corCat + '18', alignSelf: 'flex-start', marginBottom: 4 }]}>
@@ -1395,7 +1673,6 @@ export default function App() {
                   </TouchableOpacity>
                 </View>
 
-                {/* Lista de todos os produtos dessa categoria */}
                 <ScrollView
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
@@ -1456,7 +1733,6 @@ export default function App() {
                             </View>
                           </View>
 
-                          {/* Barra de autonomia */}
                           <View style={[styles.runwayContainer, { borderTopColor: tema.accentBg }]}>
                             <View style={styles.runwayHeader}>
                               <Text
@@ -1488,7 +1764,6 @@ export default function App() {
                             </View>
                           </View>
 
-                          {/* Ações permitidas na despensa: CONSUMIR (-), PEDIR NAS COMPRAS, ELIMINAR */}
                           <View style={styles.popupActionsRow}>
                             <TouchableOpacity
                               disabled={esgotado}
@@ -1673,15 +1948,259 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+
+  // --- ESTILOS DA TELA INICIAL (WELCOME SCREEN ESTILO GEOGUESSR) ---
+  welcomeContainer: {
+    flex: 1,
+    backgroundColor: '#0B1120',
+    position: 'relative',
+    overflow: 'hidden'
+  },
+  welcomeGlowTop: {
+    position: 'absolute',
+    top: -90,
+    alignSelf: 'center',
+    width: 380,
+    height: 380,
+    borderRadius: 190,
+    backgroundColor: 'rgba(79, 70, 229, 0.28)'
+  },
+  welcomeGlowBottom: {
+    position: 'absolute',
+    bottom: -120,
+    alignSelf: 'center',
+    width: 440,
+    height: 320,
+    borderRadius: 220,
+    backgroundColor: 'rgba(16, 185, 129, 0.14)'
+  },
+  welcomeScroll: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 26,
+    paddingTop: 54,
+    paddingBottom: 32
+  },
+  welcomeLogoBlock: {
+    alignItems: 'center'
+  },
+  welcomeLogoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#4F46E5',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 24,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    elevation: 10,
+    shadowColor: '#4F46E5',
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 }
+  },
+  welcomeLogoText: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 1
+  },
+  welcomeLogoPin: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#10B981',
+    marginHorizontal: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF'
+  },
+  welcomePinDoors: {
+    width: 14,
+    height: 12,
+    flexDirection: 'row',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    borderRadius: 2
+  },
+  welcomePinDoorHalf: {
+    flex: 1,
+    borderRightWidth: 0.8,
+    borderRightColor: '#FFFFFF'
+  },
+  welcomeTagline: {
+    color: '#E2E8F0',
+    fontSize: 16,
+    fontWeight: '800',
+    fontStyle: 'italic',
+    marginTop: 14,
+    letterSpacing: 0.3
+  },
+  welcomeHeroStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 24,
+    position: 'relative',
+    height: 220
+  },
+  welcomeHeroHalo: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(99, 102, 241, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(165, 180, 252, 0.25)'
+  },
+  floatingChip: {
+    position: 'absolute',
+    zIndex: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 20
+  },
+  floatingChipText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800'
+  },
+  heroMiniShelfCard: {
+    width: 250,
+    alignItems: 'center'
+  },
+  heroShelfItemsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    width: '100%',
+    paddingHorizontal: 12,
+    marginBottom: -6,
+    zIndex: 5
+  },
+  heroWoodDeck: {
+    width: '100%',
+    height: 18,
+    backgroundColor: '#E5C69B',
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+    borderWidth: 1,
+    borderColor: '#D4AF7A'
+  },
+  heroWoodEdge: {
+    width: '104%',
+    height: 14,
+    backgroundColor: '#B47B44',
+    borderRadius: 6,
+    borderTopWidth: 1.5,
+    borderTopColor: '#F3D9B1',
+    borderBottomWidth: 3,
+    borderBottomColor: '#78350F'
+  },
+  welcomeActionsBlock: {
+    gap: 12
+  },
+  welcomePrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 16,
+    borderRadius: 30,
+    elevation: 6,
+    shadowColor: '#000000',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 }
+  },
+  welcomePrimaryBtnText: {
+    color: '#0F172A',
+    fontSize: 16,
+    fontWeight: '900'
+  },
+  welcomeSecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#4F46E5',
+    borderWidth: 1.5,
+    borderColor: '#818CF8',
+    paddingVertical: 16,
+    borderRadius: 30
+  },
+  welcomeSecondaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800'
+  },
+  welcomeTermsBox: {
+    marginTop: 14,
+    paddingHorizontal: 12
+  },
+  welcomeTermsText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 18
+  },
+  welcomeTermsLink: {
+    color: '#60A5FA',
+    fontWeight: '700',
+    textDecorationLine: 'underline'
+  },
+  termsBodyText: {
+    fontSize: 14,
+    color: '#334155',
+    lineHeight: 22,
+    marginBottom: 12
+  },
+  backToWelcomeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    marginBottom: 14,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: '#EEF2FF'
+  },
+  backToWelcomeText: {
+    color: '#4F46E5',
+    fontSize: 12,
+    fontWeight: '800'
+  },
+
+  // --- FORMULÁRIO DE AUTENTICAÇÃO ---
   authCard: { borderRadius: 24, padding: 26, borderWidth: 1, maxWidth: 440, width: '100%', alignSelf: 'center' },
   authErrorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, padding: 12, borderRadius: 12, marginBottom: 14 },
   authErrorText: { color: '#DC2626', fontSize: 12, fontWeight: '600', flex: 1 },
+
+  // --- CABEÇALHOS E BOTÕES DO CANTO SUPERIOR DIREITO ---
   scrollContent: { padding: 20, paddingTop: 42, paddingBottom: 125 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 16 },
+  topRightActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconHeaderBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 1
+  },
   brandTag: { fontSize: 11, fontWeight: '800', color: '#4F46E5', letterSpacing: 1.2, marginBottom: 2 },
   pageTitle: { fontSize: 25, fontWeight: '800', color: '#0F172A', letterSpacing: -0.5 },
   pageSubtitle: { fontSize: 13, color: '#64748B', marginBottom: 20, marginTop: 2 },
-  sortPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
+
   kpiRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   kpiCard: { flex: 1, borderRadius: 16, padding: 12, borderWidth: 1, elevation: 1 },
   kpiCardAlert: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
@@ -1710,605 +2229,105 @@ const styles = StyleSheet.create({
     borderBottomColor: '#451A03',
     justifyContent: 'flex-start'
   },
-  cabinetTopHighlight: {
-    height: 4,
-    backgroundColor: '#92400E'
-  },
-  cabinetInterior: {
-    backgroundColor: '#EFE4D2',
-    position: 'relative',
-    paddingHorizontal: 10
-  },
-  cabinetSideWallLeft: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: 12,
-    backgroundColor: '#92400E',
-    borderRightWidth: 2,
-    borderRightColor: '#5C2607',
-    zIndex: 5
-  },
-  cabinetSideWallRight: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    right: 0,
-    width: 12,
-    backgroundColor: '#92400E',
-    borderLeftWidth: 2,
-    borderLeftColor: '#5C2607',
-    zIndex: 5
-  },
-  shelfBay3D: {
-    paddingTop: 22,
-    position: 'relative'
-  },
-  shelfBayBackShadow: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 22,
-    backgroundColor: 'rgba(69, 26, 3, 0.14)'
-  },
-  shelfBayObjectsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-end',
-    paddingHorizontal: 6,
-    zIndex: 4,
-    marginBottom: -10 // Os objetos pousam em cima da superfície horizontal 3D da madeira
-  },
-  woodShelfDeck3D: {
-    height: 22,
-    backgroundColor: '#E5C69B',
-    borderTopWidth: 1,
-    borderTopColor: '#D4AF7A',
-    marginHorizontal: 2
-  },
-  woodShelfFrontEdge3D: {
-    height: 16,
-    backgroundColor: '#B47B44',
-    borderTopWidth: 1.5,
-    borderTopColor: '#F3D9B1',
-    borderBottomWidth: 3,
-    borderBottomColor: '#78350F',
-    marginHorizontal: -10
-  },
-  cabinetBasePlinth: {
-    height: 18,
-    backgroundColor: '#5C2607'
-  },
+  cabinetTopHighlight: { height: 4, backgroundColor: '#92400E' },
+  cabinetInterior: { backgroundColor: '#EFE4D2', position: 'relative', paddingHorizontal: 10 },
+  cabinetSideWallLeft: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 12, backgroundColor: '#92400E', borderRightWidth: 2, borderRightColor: '#5C2607', zIndex: 5 },
+  cabinetSideWallRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 12, backgroundColor: '#92400E', borderLeftWidth: 2, borderLeftColor: '#5C2607', zIndex: 5 },
+  shelfBay3D: { paddingTop: 22, position: 'relative' },
+  shelfBayBackShadow: { position: 'absolute', top: 0, left: 0, right: 0, height: 22, backgroundColor: 'rgba(69, 26, 3, 0.14)' },
+  shelfBayObjectsRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end', paddingHorizontal: 6, zIndex: 4, marginBottom: -10 },
+  woodShelfDeck3D: { height: 22, backgroundColor: '#E5C69B', borderTopWidth: 1, borderTopColor: '#D4AF7A', marginHorizontal: 2 },
+  woodShelfFrontEdge3D: { height: 16, backgroundColor: '#B47B44', borderTopWidth: 1.5, borderTopColor: '#F3D9B1', borderBottomWidth: 3, borderBottomColor: '#78350F', marginHorizontal: -10 },
+  cabinetBasePlinth: { height: 18, backgroundColor: '#5C2607' },
 
   // --- SLOTS E OBJETOS 3D NAS PRATELEIRAS ---
-  pantrySlot3D: {
-    width: '31%',
-    alignItems: 'center',
-    position: 'relative'
-  },
-  slotCountBadge: {
-    position: 'absolute',
-    top: -6,
-    right: 6,
-    zIndex: 20,
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 5,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    elevation: 4
-  },
-  slotCountBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '900'
-  },
-  objFloorShadow: {
-    position: 'absolute',
-    bottom: 22,
-    width: 68,
-    height: 12,
-    borderRadius: 34,
-    backgroundColor: 'rgba(69, 26, 3, 0.25)',
-    zIndex: 1
-  },
-  obj3DStage: {
-    height: 98,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    zIndex: 3,
-    marginBottom: 4
-  },
-  shelfNamePlate: {
-    backgroundColor: '#3E1C06',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#D97706',
-    zIndex: 10,
-    marginTop: 2
-  },
-  shelfNamePlateText: {
-    color: '#FEF3C7',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.3
-  },
+  pantrySlot3D: { width: '31%', alignItems: 'center', position: 'relative' },
+  slotCountBadge: { position: 'absolute', top: -6, right: 6, zIndex: 20, minWidth: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 5, borderWidth: 2, borderColor: '#FFFFFF', elevation: 4 },
+  slotCountBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  objFloorShadow: { position: 'absolute', bottom: 22, width: 68, height: 12, borderRadius: 34, backgroundColor: 'rgba(69, 26, 3, 0.25)', zIndex: 1 },
+  obj3DStage: { height: 98, justifyContent: 'flex-end', alignItems: 'center', zIndex: 3, marginBottom: 4 },
+  shelfNamePlate: { backgroundColor: '#3E1C06', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#D97706', zIndex: 10, marginTop: 2 },
+  shelfNamePlateText: { color: '#FEF3C7', fontSize: 10, fontWeight: '800', letterSpacing: 0.3 },
 
-  // 1. PACOTE DE LEITE 3D
-  milkCap3D: {
-    width: 14,
-    height: 6,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
-    alignSelf: 'flex-start',
-    marginLeft: 12
-  },
-  milkGable3D: {
-    flexDirection: 'row',
-    height: 11
-  },
-  milkGableFront: {
-    width: 42,
-    height: 11,
-    backgroundColor: '#22C55E',
-    borderTopLeftRadius: 4,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderColor: '#15803D'
-  },
-  milkGableSide: {
-    width: 14,
-    height: 11,
-    backgroundColor: '#15803D',
-    borderTopRightRadius: 4
-  },
-  milkBox3D: {
-    flexDirection: 'row',
-    height: 68
-  },
-  milkFrontFace: {
-    width: 42,
-    height: 68,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#16A34A',
-    borderBottomLeftRadius: 4,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 6
-  },
-  milkBrandStripe: {
-    backgroundColor: '#16A34A',
-    width: '100%',
-    paddingVertical: 2,
-    alignItems: 'center'
-  },
-  milkBrandText: {
-    color: '#FFFFFF',
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.5
-  },
-  milkSplash: {
-    width: 24,
-    height: 14,
-    borderRadius: 10,
-    backgroundColor: '#DCFCE7'
-  },
-  milkSideFace: {
-    width: 14,
-    height: 68,
-    backgroundColor: '#16A34A',
-    borderBottomRightRadius: 4,
-    borderTopRightRadius: 1
-  },
+  // PACOTE DE LEITE 3D
+  milkCap3D: { width: 14, height: 6, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderTopLeftRadius: 3, borderTopRightRadius: 3, alignSelf: 'flex-start', marginLeft: 12 },
+  milkGable3D: { flexDirection: 'row', height: 11 },
+  milkGableFront: { width: 42, height: 11, backgroundColor: '#22C55E', borderTopLeftRadius: 4, borderTopWidth: 1, borderLeftWidth: 1, borderColor: '#15803D' },
+  milkGableSide: { width: 14, height: 11, backgroundColor: '#15803D', borderTopRightRadius: 4 },
+  milkBox3D: { flexDirection: 'row', height: 68 },
+  milkFrontFace: { width: 42, height: 68, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#16A34A', borderBottomLeftRadius: 4, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
+  milkBrandStripe: { backgroundColor: '#16A34A', width: '100%', paddingVertical: 2, alignItems: 'center' },
+  milkBrandText: { color: '#FFFFFF', fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },
+  milkSplash: { width: 24, height: 14, borderRadius: 10, backgroundColor: '#DCFCE7' },
+  milkSideFace: { width: 14, height: 68, backgroundColor: '#16A34A', borderBottomRightRadius: 4, borderTopRightRadius: 1 },
 
-  // 2. FRUTAS 3D
-  fruitsCluster3D: {
-    width: 78,
-    height: 76,
-    position: 'relative',
-    justifyContent: 'flex-end',
-    alignItems: 'center'
-  },
-  fruitSphere3D: {
-    position: 'absolute',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: 'rgba(0,0,0,0.12)',
-    elevation: 3
-  },
-  fruitShine: {
-    width: 7,
-    height: 4,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.65)',
-    marginTop: 4,
-    marginLeft: 5
-  },
-  fruitBowl3D: {
-    width: 68,
-    height: 22,
-    backgroundColor: '#D97706',
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    borderWidth: 1.5,
-    borderColor: '#92400E',
-    overflow: 'hidden'
-  },
-  fruitBowlRim: {
-    height: 5,
-    backgroundColor: '#F59E0B'
-  },
+  // FRUTAS 3D
+  fruitsCluster3D: { width: 78, height: 76, position: 'relative', justifyContent: 'flex-end', alignItems: 'center' },
+  fruitSphere3D: { position: 'absolute', borderRadius: 16, borderWidth: 1.5, borderColor: 'rgba(0,0,0,0.12)', elevation: 3 },
+  fruitShine: { width: 7, height: 4, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.65)', marginTop: 4, marginLeft: 5 },
+  fruitBowl3D: { width: 68, height: 22, backgroundColor: '#D97706', borderBottomLeftRadius: 24, borderBottomRightRadius: 24, borderTopLeftRadius: 4, borderTopRightRadius: 4, borderWidth: 1.5, borderColor: '#92400E', overflow: 'hidden' },
+  fruitBowlRim: { height: 5, backgroundColor: '#F59E0B' },
 
-  // 3. CUVETE DE TALHO 3D
-  meatTray3D: {
-    alignItems: 'center'
-  },
-  meatTrayOuter: {
-    width: 74,
-    height: 44,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
-    padding: 4,
-    position: 'relative',
-    overflow: 'hidden'
-  },
-  meatInner: {
-    flex: 1,
-    backgroundColor: '#F87171',
-    borderRadius: 6,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 4
-  },
-  meatTextureLine: {
-    width: '80%',
-    height: 3,
-    backgroundColor: '#FECACA',
-    borderRadius: 2
-  },
-  meatSticker: {
-    position: 'absolute',
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#DC2626',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  meatWrapGlare: {
-    position: 'absolute',
-    top: 3,
-    left: 8,
-    right: 22,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.75)'
-  },
-  meatTrayBottom3D: {
-    width: 64,
-    height: 6,
-    backgroundColor: '#94A3B8',
-    borderBottomLeftRadius: 6,
-    borderBottomRightRadius: 6
-  },
+  // CUVETE DE TALHO 3D
+  meatTray3D: { alignItems: 'center' },
+  meatTrayOuter: { width: 74, height: 44, backgroundColor: '#F8FAFC', borderRadius: 10, borderWidth: 2, borderColor: '#CBD5E1', padding: 4, position: 'relative', overflow: 'hidden' },
+  meatInner: { flex: 1, backgroundColor: '#F87171', borderRadius: 6, justifyContent: 'center', alignItems: 'center', gap: 4 },
+  meatTextureLine: { width: '80%', height: 3, backgroundColor: '#FECACA', borderRadius: 2 },
+  meatSticker: { position: 'absolute', width: 22, height: 22, borderRadius: 11, backgroundColor: '#DC2626', borderWidth: 1.5, borderColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center' },
+  meatWrapGlare: { position: 'absolute', top: 3, left: 8, right: 22, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.75)' },
+  meatTrayBottom3D: { width: 64, height: 6, backgroundColor: '#94A3B8', borderBottomLeftRadius: 6, borderBottomRightRadius: 6 },
 
-  // 4. MERCEARIA (FRASCO DE VIDRO + SACO DE ARROZ 3D)
-  pantryDryRow3D: {
-    flexDirection: 'row',
-    alignItems: 'flex-end'
-  },
-  glassJar3D: {
-    alignItems: 'center',
-    marginRight: -10,
-    marginBottom: 4
-  },
-  glassJarLid: {
-    width: 26,
-    height: 7,
-    backgroundColor: '#92400E',
-    borderRadius: 3
-  },
-  glassJarGlass: {
-    width: 30,
-    height: 54,
-    backgroundColor: 'rgba(255,255,255,0.75)',
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-    justifyContent: 'flex-end',
-    overflow: 'hidden'
-  },
-  glassJarGrains: {
-    height: '72%',
-    backgroundColor: '#D97706'
-  },
-  glassJarGlare: {
-    position: 'absolute',
-    top: 6,
-    left: 4,
-    width: 3,
-    height: 36,
-    backgroundColor: 'rgba(255,255,255,0.8)',
-    borderRadius: 2
-  },
-  ricePack3D: {
-    flexDirection: 'row',
-    height: 60
-  },
-  ricePackFront: {
-    width: 40,
-    height: 60,
-    backgroundColor: '#FEFCE8',
-    borderWidth: 1.5,
-    borderColor: '#CA8A04',
-    borderTopLeftRadius: 6,
-    borderBottomLeftRadius: 5,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  riceLabel: {
-    backgroundColor: '#15803D',
-    paddingHorizontal: 5,
-    paddingVertical: 4,
-    borderRadius: 4,
-    alignItems: 'center'
-  },
-  riceLabelTitle: {
-    color: '#FFFFFF',
-    fontSize: 7.5,
-    fontWeight: '900'
-  },
-  riceGrainIcon: {
-    width: 10,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#FDE047',
-    marginTop: 2
-  },
-  ricePackSide: {
-    width: 11,
-    height: 60,
-    backgroundColor: '#EAB308',
-    borderTopRightRadius: 5,
-    borderBottomRightRadius: 5
-  },
+  // MERCEARIA 3D
+  pantryDryRow3D: { flexDirection: 'row', alignItems: 'flex-end' },
+  glassJar3D: { alignItems: 'center', marginRight: -10, marginBottom: 4 },
+  glassJarLid: { width: 26, height: 7, backgroundColor: '#92400E', borderRadius: 3 },
+  glassJarGlass: { width: 30, height: 54, backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: 8, borderWidth: 1.5, borderColor: '#CBD5E1', justifyContent: 'flex-end', overflow: 'hidden' },
+  glassJarGrains: { height: '72%', backgroundColor: '#D97706' },
+  glassJarGlare: { position: 'absolute', top: 6, left: 4, width: 3, height: 36, backgroundColor: 'rgba(255,255,255,0.8)', borderRadius: 2 },
+  ricePack3D: { flexDirection: 'row', height: 60 },
+  ricePackFront: { width: 40, height: 60, backgroundColor: '#FEFCE8', borderWidth: 1.5, borderColor: '#CA8A04', borderTopLeftRadius: 6, borderBottomLeftRadius: 5, justifyContent: 'center', alignItems: 'center' },
+  riceLabel: { backgroundColor: '#15803D', paddingHorizontal: 5, paddingVertical: 4, borderRadius: 4, alignItems: 'center' },
+  riceLabelTitle: { color: '#FFFFFF', fontSize: 7.5, fontWeight: '900' },
+  riceGrainIcon: { width: 10, height: 4, borderRadius: 2, backgroundColor: '#FDE047', marginTop: 2 },
+  ricePackSide: { width: 11, height: 60, backgroundColor: '#EAB308', borderTopRightRadius: 5, borderBottomRightRadius: 5 },
 
-  // 5. GARRAFA DE BEBIDAS 3D
-  bottle3D: {
-    alignItems: 'center'
-  },
-  bottleCap3D: {
-    width: 14,
-    height: 7,
-    backgroundColor: '#DB2777',
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3
-  },
-  bottleNeck3D: {
-    width: 12,
-    height: 12,
-    backgroundColor: 'rgba(255,255,255,0.85)',
-    borderLeftWidth: 1.5,
-    borderRightWidth: 1.5,
-    borderColor: '#F472B6'
-  },
-  bottleBody3D: {
-    width: 38,
-    height: 60,
-    backgroundColor: '#FDF2F8',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#EC4899',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden'
-  },
-  bottleLiquid3D: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '75%',
-    backgroundColor: '#FBCFE8'
-  },
-  bottleLabel3D: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#F9A8D4'
-  },
-  bottleHighlight3D: {
-    position: 'absolute',
-    top: 8,
-    left: 5,
-    width: 4,
-    height: 40,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.75)'
-  },
+  // BEBIDAS 3D
+  bottle3D: { alignItems: 'center' },
+  bottleCap3D: { width: 14, height: 7, backgroundColor: '#DB2777', borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  bottleNeck3D: { width: 12, height: 12, backgroundColor: 'rgba(255,255,255,0.85)', borderLeftWidth: 1.5, borderRightWidth: 1.5, borderColor: '#F472B6' },
+  bottleBody3D: { width: 38, height: 60, backgroundColor: '#FDF2F8', borderRadius: 12, borderWidth: 1.5, borderColor: '#EC4899', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+  bottleLiquid3D: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '75%', backgroundColor: '#FBCFE8' },
+  bottleLabel3D: { backgroundColor: '#FFFFFF', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#F9A8D4' },
+  bottleHighlight3D: { position: 'absolute', top: 8, left: 5, width: 4, height: 40, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.75)' },
 
-  // 6. PULVERIZADOR DE LIMPEZA 3D
-  spray3D: {
-    alignItems: 'center'
-  },
-  sprayHead3D: {
-    width: 28,
-    height: 10,
-    backgroundColor: '#0284C7',
-    borderRadius: 4,
-    marginLeft: 8,
-    justifyContent: 'center'
-  },
-  sprayTip3D: {
-    width: 6,
-    height: 6,
-    backgroundColor: '#38BDF8',
-    borderRadius: 2,
-    alignSelf: 'flex-end'
-  },
-  sprayNeck3D: {
-    width: 14,
-    height: 10,
-    backgroundColor: '#7DD3FC'
-  },
-  sprayBody3D: {
-    width: 42,
-    height: 58,
-    backgroundColor: '#E0F2FE',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    borderBottomLeftRadius: 8,
-    borderBottomRightRadius: 8,
-    borderWidth: 1.5,
-    borderColor: '#0284C7',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden'
-  },
-  sprayLiquid3D: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '70%',
-    backgroundColor: '#BAE6FD'
-  },
+  // LIMPEZA 3D
+  spray3D: { alignItems: 'center' },
+  sprayHead3D: { width: 28, height: 10, backgroundColor: '#0284C7', borderRadius: 4, marginLeft: 8, justifyContent: 'center' },
+  sprayTip3D: { width: 6, height: 6, backgroundColor: '#38BDF8', borderRadius: 2, alignSelf: 'flex-end' },
+  sprayNeck3D: { width: 14, height: 10, backgroundColor: '#7DD3FC' },
+  sprayBody3D: { width: 42, height: 58, backgroundColor: '#E0F2FE', borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, borderWidth: 1.5, borderColor: '#0284C7', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+  sprayLiquid3D: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '70%', backgroundColor: '#BAE6FD' },
 
   hintFooter: { textAlign: 'center', fontSize: 11, color: '#64748B', marginTop: 16, fontWeight: '600' },
 
-  // --- POP-UP DE ECRÃ QUASE INTEIRO DA CATEGORIA ---
-  fullPopupOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-    justifyContent: 'flex-end'
-  },
-  fullPopupSheet: {
-    height: '92%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: 'hidden'
-  },
-  fullPopupHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 22,
-    borderBottomWidth: 1
-  },
-  fullPopupTitle: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -0.5
-  },
-  fullPopupCloseBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  popupProductCard: {
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    elevation: 1
-  },
-  popupProductTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  popupProductName: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 3
-  },
-  popupStockPill: {
-    backgroundColor: '#0F172A',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    alignItems: 'center'
-  },
-  popupStockNum: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900'
-  },
-  popupStockUnit: {
-    color: '#CBD5E1',
-    fontSize: 10,
-    fontWeight: '700'
-  },
-  popupActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 14
-  },
-  consumeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10
-  },
-  consumeBtnText: {
-    color: '#DC2626',
-    fontSize: 12,
-    fontWeight: '800'
-  },
-  cartSendBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#EEF2FF',
-    borderColor: '#C7D2FE',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    marginLeft: 'auto'
-  },
-  cartSendBtnText: {
-    color: '#4F46E5',
-    fontSize: 12,
-    fontWeight: '800'
-  },
-  trashMiniBtn: {
-    padding: 8,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0'
-  },
+  // --- POP-UP DE ECRÃ QUASE INTEIRO ---
+  fullPopupOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'flex-end' },
+  fullPopupSheet: { height: '92%', borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
+  fullPopupHeader: { flexDirection: 'row', alignItems: 'center', padding: 22, borderBottomWidth: 1 },
+  fullPopupTitle: { fontSize: 26, fontWeight: '900', color: '#0F172A', letterSpacing: -0.5 },
+  fullPopupCloseBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' },
+  popupProductCard: { borderRadius: 18, padding: 16, marginBottom: 12, borderWidth: 1, elevation: 1 },
+  popupProductTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  popupProductName: { fontSize: 17, fontWeight: '800', color: '#0F172A', marginBottom: 3 },
+  popupStockPill: { backgroundColor: '#0F172A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, alignItems: 'center' },
+  popupStockNum: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  popupStockUnit: { color: '#CBD5E1', fontSize: 10, fontWeight: '700' },
+  popupActionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+  consumeBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
+  consumeBtnText: { color: '#DC2626', fontSize: 12, fontWeight: '800' },
+  cartSendBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EEF2FF', borderColor: '#C7D2FE', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, marginLeft: 'auto' },
+  cartSendBtnText: { color: '#4F46E5', fontSize: 12, fontWeight: '800' },
+  trashMiniBtn: { padding: 8, borderRadius: 10, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0' },
 
   // --- OUTROS COMPONENTES ---
   productCardAlert: { borderColor: '#FCA5A5', backgroundColor: '#FFFBFB' },
@@ -2323,7 +2342,7 @@ const styles = StyleSheet.create({
   consumoRate: { fontSize: 11, color: '#94A3B8', fontWeight: '600' },
   progressTrack: { height: 7, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 4 },
-  addCompraBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#4F46E5', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
+  addCompraBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#4F46E5', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12 },
   addCompraBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   cartSummaryCard: { backgroundColor: '#4F46E5', borderRadius: 22, padding: 20, marginBottom: 22 },
   cartSummaryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
@@ -2385,7 +2404,7 @@ const styles = StyleSheet.create({
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, padding: 15, borderRadius: 14, marginTop: 6 },
   logoutBtnText: { color: '#DC2626', fontWeight: '800', fontSize: 14 },
 
-  // --- BARRA DE NAVEGAÇÃO ---
+  // --- BARRA DE NAVEGAÇÃO SIMÉTRICA ---
   tabBarOuter: {
     position: 'absolute',
     bottom: 16,
@@ -2402,7 +2421,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
+    paddingHorizontal: 14,
     overflow: 'visible',
     elevation: 12,
     shadowColor: '#312E81',
@@ -2410,10 +2429,9 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 }
   },
-  tabLeftZone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  tabCenterZone: { width: 82, alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
-  tabRightZone: { flex: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
-  sideTabBtn: { alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 12, gap: 2 },
+  tabSideZone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  tabCenterZone: { width: 86, alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
+  sideTabBtn: { alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 12, gap: 2 },
   sideTabBtnActive: { backgroundColor: '#EEF2FF' },
   sideTabLabel: { fontSize: 10, fontWeight: '700', color: '#64748B' },
   sideTabLabelActive: { color: '#4F46E5', fontWeight: '800' },
@@ -2441,7 +2459,7 @@ const styles = StyleSheet.create({
   tabBadge: { position: 'absolute', top: -4, right: -8, backgroundColor: '#EF4444', minWidth: 15, height: 15, borderRadius: 8, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3 },
   tabBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
 
-  // --- MODAL DE COMPRAS ---
+  // --- MODAIS ---
   modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', justifyContent: 'flex-end' },
   modalSheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: '88%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
